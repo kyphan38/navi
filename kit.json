@@ -4,6 +4,7 @@
     "day",
     "ai",
     "auth",
-    "pwa"
+    "pwa",
+    "errors"
   ]
 }
