@@ -1,6 +1,7 @@
 {
   "modules": [
     "motion",
-    "day"
+    "day",
+    "ai"
   ]
 }
