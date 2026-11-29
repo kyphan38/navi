@@ -2,6 +2,8 @@
   "modules": [
     "motion",
     "day",
-    "ai"
+    "ai",
+    "auth",
+    "pwa"
   ]
 }
