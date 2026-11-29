@@ -176,7 +176,7 @@ export default function DrillHome() {
                     type="button"
                     aria-expanded={openType === t.type}
                     onClick={() => setOpenType(openType === t.type ? null : t.type)}
-                    className={openType === t.type ? 'text-ink underline underline-offset-4' : 'text-muted hover:text-ink'}
+                    className={openType === t.type ? 'font-medium text-ink' : 'text-muted hover:text-ink'}
                   >
                     {t.label}
                   </button>

@@ -35,7 +35,7 @@ export default function Glossed({ text, glossary, className = '' }: { text: stri
               key={i}
               type="button"
               onClick={() => setOpen(open === p.term ? null : p.term)}
-              className="underline decoration-dotted decoration-1 underline-offset-4 hover:text-ink"
+              className="rounded-[3px] bg-surface-2 px-1 hover:text-ink active:text-ink"
               aria-expanded={open === p.term}
             >
               {p.text}
