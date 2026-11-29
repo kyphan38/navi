@@ -14,7 +14,7 @@ export const DAY_START_HOUR = 4;
 
 const MS_HOUR = 3_600_000;
 
-const pad = (n: number) => String(n).padStart(2, '0');
+export const pad = (n: number) => String(n).padStart(2, '0');
 
 function toId(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
