@@ -28,7 +28,7 @@ function NeedsEditor({ title, needs, skills, createdAt, onDone }: { title: strin
             value={n.level}
             onChange={(e) => setList(list.map((x) => (x.skillId === n.skillId ? { ...x, level: Number(e.target.value) as SkillLevel } : x)))}
             aria-label={`Level needed for ${name(n.skillId)}`}
-            className="bg-transparent font-mono text-[13px] text-muted"
+            className="min-w-0 max-w-full bg-transparent font-mono text-[13px] text-muted"
           >
             {LEVELS.map((l) => (
               <option key={l} value={l}>

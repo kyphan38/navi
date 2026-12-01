@@ -29,7 +29,7 @@ export default function Rail() {
         className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-line bg-surface px-3 pt-[calc(env(safe-area-inset-top)+24px)] pb-4 font-mono text-[13px] md:flex"
       >
         <span className="mb-5 px-2.5 tracking-[0.12em] text-ink">navi</span>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-x-none">
           {groups.map(({ place, href, pages }) => (
             <div key={place}>
               {pages.length > 0 && <p className="mb-1 px-2.5 text-[11px] tracking-[0.06em] text-faint">{place}</p>}

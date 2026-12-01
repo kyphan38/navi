@@ -72,7 +72,7 @@
 html {
   /* Page never pans sideways (iOS PWA drags left/right when anything is a
      few px too wide). Inner lists bring their own `overflow-x-auto`. */
-  overflow-x: hidden;
+  overflow-x: clip;
   overscroll-behavior-x: none;
   -webkit-text-size-adjust: 100%;
   background: var(--bg);
@@ -81,12 +81,31 @@ html {
 body {
   overflow-x: clip;
   overscroll-behavior-x: none;
+  max-width: 100%;
   min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: none;
+}
+
+@layer base {
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Below 16px, iOS Safari zooms on focus and unlocks sideways pan. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 ::selection {
