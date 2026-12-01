@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useBasics } from '@/hooks/useBasics';
 import { sessionSteps } from '@/lib/basics';
 
-/** Today's basics as one line for the Today route: "1 new · 2 review", or done. */
+/** Today's basics as one line for the Today route: "1 new · 3 review", or done. */
 export function useBasicsLine(): { done: boolean; text: string } | null {
   const { states, dayDoc, cards, ready } = useBasics();
   if (!ready || !states) return null;

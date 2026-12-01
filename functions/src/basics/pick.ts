@@ -1,9 +1,9 @@
-// Basics (PLAN-basics.md 4): what today's session holds. Pure: the root test suite imports it.
+// Basics (PLAN-basics.md 4, 11): what today's session holds. Pure: the root test suite imports it.
 
-import { CONCEPTS, DECKS, type Concept } from './catalog.ts';
+import { CONCEPTS, type Concept, type Tier } from './catalog.ts';
 
 const DAY = 86_400_000;
-export const MAX_REVIEWS = 2;
+export const MAX_REVIEWS = 3;
 /** "I don't get it" this many times in one deck within 7 days makes that deck's new questions easier. */
 export const STUCK_LIMIT = 2;
 
@@ -20,11 +20,46 @@ export type StateLite = {
 /** Started = the check after the lesson was answered (learning or learned). */
 const started = (s: StateLite | undefined) => !!s && s.status !== 'reading';
 
-/** The next concept to learn: decks in order, catalog order inside, every prereq started. */
-export function nextConcept(states: ReadonlyMap<string, StateLite>, catalog: readonly Concept[] = CONCEPTS): string | null {
-  for (const deck of DECKS) {
+/** Walks up missing prereqs to the first unstarted root concept, with a cycle guard. */
+export function resolvePrereq(
+  id: string,
+  states: ReadonlyMap<string, StateLite>,
+  byId: ReadonlyMap<string, Concept>,
+  visiting: Set<string>,
+): string | null {
+  if (states.has(id) || visiting.has(id)) return null;
+  const c = byId.get(id);
+  if (!c) return null;
+  visiting.add(id);
+  for (const p of c.prereqs) {
+    if (!started(states.get(p))) return resolvePrereq(p, states, byId, visiting);
+  }
+  return id;
+}
+
+/**
+ * The next concept to learn: core tier always finishes before deep; within each tier,
+ * skills in `prefer` (from the active Track) come first, pulling missing prerequisites
+ * up the DAG, followed by the remaining concepts in catalog order.
+ */
+export function nextConcept(
+  states: ReadonlyMap<string, StateLite>,
+  catalog: readonly Concept[] = CONCEPTS,
+  prefer?: ReadonlySet<string>,
+): string | null {
+  const tiers: readonly Tier[] = ['core', 'deep'];
+  const byId = prefer && prefer.size > 0 ? new Map(catalog.map((c) => [c.id, c])) : null;
+  for (const tier of tiers) {
+    if (byId && prefer) {
+      for (const c of catalog) {
+        if (c.tier !== tier || states.has(c.id)) continue;
+        if (!c.skills.some((k) => prefer.has(k))) continue;
+        const pick = resolvePrereq(c.id, states, byId, new Set());
+        if (pick) return pick;
+      }
+    }
     for (const c of catalog) {
-      if (c.deck !== deck || states.has(c.id)) continue;
+      if (c.tier !== tier || states.has(c.id)) continue;
       if (c.prereqs.every((p) => started(states.get(p)))) return c.id;
     }
   }
@@ -32,29 +67,30 @@ export function nextConcept(states: ReadonlyMap<string, StateLite>, catalog: rea
 }
 
 /**
- * Today's session: up to 2 due reviews (oldest first) and 1 new concept. A lesson
- * opened but not finished comes back first. `spare` is the concept after `next`,
- * written ahead so "one more" needs no wait.
+ * Today's session: up to 3 due reviews (oldest first) and 1 new concept. A lesson
+ * opened but not finished comes back first. Brand-new lessons pause when more
+ * than MAX_REVIEWS cards are due so the Leitner queue stays clear; `spare` is
+ * prepared only when fewer than MAX_REVIEWS reviews are due.
  */
 export function pickSession(
   states: ReadonlyMap<string, StateLite>,
   now: number,
   catalog: readonly Concept[] = CONCEPTS,
+  prefer?: ReadonlySet<string>,
 ): { reviews: string[]; next: string | null; spare: string | null } {
   // Only ids from the catalog: a stray doc (old concept, test data) is never picked.
   const known = new Set(catalog.map((c) => c.id));
-  const reviews = [...states.entries()]
+  const due = [...states.entries()]
     .filter(([id, s]) => known.has(id) && s.status === 'learning' && s.nextReviewAt !== null && s.nextReviewAt <= now)
-    .sort((a, b) => (a[1].nextReviewAt ?? 0) - (b[1].nextReviewAt ?? 0))
-    .slice(0, MAX_REVIEWS)
-    .map(([id]) => id);
+    .sort((a, b) => (a[1].nextReviewAt ?? 0) - (b[1].nextReviewAt ?? 0));
+  const reviews = due.slice(0, MAX_REVIEWS).map(([id]) => id);
   const reading = catalog.find((c) => states.get(c.id)?.status === 'reading')?.id ?? null;
-  const next = reading ?? nextConcept(states, catalog);
+  const next = reading ?? (due.length <= MAX_REVIEWS ? nextConcept(states, catalog, prefer) : null);
   let spare: string | null = null;
-  if (next) {
+  if (next && due.length < MAX_REVIEWS) {
     const after = new Map(states);
     after.set(next, { status: 'learning', box: 1, nextReviewAt: null, lastKind: null, stuckAt: [] });
-    spare = nextConcept(after, catalog);
+    spare = nextConcept(after, catalog, prefer);
   }
   return { reviews, next, spare };
 }
@@ -91,7 +127,7 @@ export const LINK_REST_DAYS = 3;
 
 /**
  * One concept already learned that fits the learner's current work, for a
- * "linked" card when fewer than 2 reviews are due (PLAN-basics.md 10). A concept
+ * "linked" card when fewer than MAX_REVIEWS reviews are due (PLAN-basics.md 10). A concept
  * scores one point per shared skill and per recent term found in its name or
  * focus; it must not be in today's reviews nor touched in the last 3 days.
  * Returns the best one and the work it links to, or null.

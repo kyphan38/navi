@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CONCEPTS as SERVER, DECKS as SERVER_DECKS } from '../functions/src/basics/catalog.ts';
-import { deckStuck, levelFor, nextConcept, nextKind, pickSession, type StateLite } from '../functions/src/basics/pick.ts';
+import { CONCEPTS as SERVER, DECKS as SERVER_DECKS, type Concept } from '../functions/src/basics/catalog.ts';
+import { deckStuck, levelFor, nextConcept, nextKind, pickSession, resolvePrereq, type StateLite } from '../functions/src/basics/pick.ts';
 import { CONCEPTS, DECKS } from '@/lib/basics-catalog';
 import { afterCheck, afterReview, markTerms, opened, prereqsToBump } from '@/lib/basics';
 import type { BasicState } from '@/types/navi';
@@ -14,26 +14,36 @@ const st = (status: StateLite['status'], extra: Partial<StateLite> = {}): StateL
 test('client catalog matches the server catalog', () => {
   assert.deepEqual(DECKS, SERVER_DECKS);
   assert.deepEqual(
-    CONCEPTS.map((c) => [c.id, c.deck, c.name, [...c.skills], [...c.prereqs]]),
-    SERVER.map((c) => [c.id, c.deck, c.name, [...c.skills], [...c.prereqs]]),
+    CONCEPTS.map((c) => [c.id, c.deck, c.tier, c.name, [...c.skills], [...c.prereqs]]),
+    SERVER.map((c) => [c.id, c.deck, c.tier, c.name, [...c.skills], [...c.prereqs]]),
   );
 });
 
-test('catalog: unique ids, prereqs exist and come earlier (no loops), skills are real', async () => {
+test('catalog: unique valid ids, deck grouping, prereqs exist earlier, core never needs deep, skills are real', async () => {
   const { SKILL_CATALOG } = await import('@/lib/skill-level');
   const skillIds = new Set(SKILL_CATALOG.map((s) => s.id));
-  const seen = new Set<string>();
+  const deckOrder = new Map(SERVER_DECKS.map((d, i) => [d, i]));
+  const byId = new Map<string, Concept>();
+  let lastDeckIdx = -1;
   for (const c of SERVER) {
-    assert.ok(!seen.has(c.id), c.id);
-    for (const p of c.prereqs) assert.ok(seen.has(p), `${c.id} needs ${p} first`);
+    assert.match(c.id, /^[a-z0-9-]{1,40}$/, c.id);
+    assert.ok(!byId.has(c.id), c.id);
+    const dIdx = deckOrder.get(c.deck);
+    assert.ok(dIdx !== undefined && dIdx >= lastDeckIdx, `${c.id} out of DECKS order`);
+    lastDeckIdx = dIdx;
+    for (const p of c.prereqs) {
+      const prev = byId.get(p);
+      assert.ok(prev, `${c.id} needs ${p} first`);
+      if (c.tier === 'core') assert.equal(prev.tier, 'core', `core ${c.id} cannot depend on deep ${p}`);
+    }
     assert.ok(c.focus.length > 20, c.id);
     for (const k of c.skills) assert.ok(skillIds.has(k), `${c.id}: unknown skill ${k}`);
-    seen.add(c.id);
+    byId.set(c.id, c);
   }
-  assert.equal(SERVER.length, 64);
+  assert.equal(SERVER.length, 108);
 });
 
-test('nextConcept: deck order, catalog order, prereqs must be started', () => {
+test('nextConcept: array order, tier order (core before deep), prereqs must be started', () => {
   assert.equal(nextConcept(new Map()), 'process');
   const s = new Map([['process', st('learning')]]);
   assert.equal(nextConcept(s), 'syscall');
@@ -43,24 +53,82 @@ test('nextConcept: deck order, catalog order, prereqs must be started', () => {
   assert.equal(nextConcept(allLinux), 'ip-subnet');
   const all = new Map(SERVER.map((c) => [c.id, st('learned')]));
   assert.equal(nextConcept(all), null);
+
+  // Synthetic catalog: core (even when not matching Track) always finishes before deep (even when matching Track).
+  const synth: Concept[] = [
+    { id: 'a-core', deck: 'linux', tier: 'core', name: 'A', skills: [], prereqs: [], focus: 'Core A mechanism and misconception.' },
+    { id: 'a-deep', deck: 'linux', tier: 'deep', name: 'A deep', skills: ['k8s-core'], prereqs: ['a-core'], focus: 'Deep A mechanism and misconception.' },
+    { id: 'b-core', deck: 'network', tier: 'core', name: 'B', skills: [], prereqs: [], focus: 'Core B mechanism and misconception.' },
+  ];
+  assert.equal(nextConcept(new Map([['a-core', st('learning')]]), synth, new Set(['k8s-core'])), 'b-core');
+  assert.equal(nextConcept(new Map([['a-core', st('learning')], ['b-core', st('learning')]]), synth, new Set(['k8s-core'])), 'a-deep');
 });
 
-test('pickSession: up to 2 due reviews oldest first, an open lesson first, a spare after next', () => {
-  const s = new Map<string, StateLite>([
+test('nextConcept with Track prefer skills: walks up DAG prereqs and handles reading/cycles safely', () => {
+  // signals is the first k8s-core concept in the catalog, so preferring k8s-core pulls its prereq process.
+  assert.equal(nextConcept(new Map(), SERVER, new Set(['k8s-core'])), 'process');
+  // Once process and signals are started, control-loop (k8s-core) walks cgroups-namespaces -> oom-killer -> page-cache -> virtual-memory.
+  assert.equal(nextConcept(new Map([['process', st('learning')], ['signals', st('learning')]]), SERVER, new Set(['k8s-core'])), 'virtual-memory');
+  // If process is currently being read, k8s concepts needing it are skipped and another k8s-core concept (consensus) is picked.
+  assert.equal(nextConcept(new Map([['process', st('reading')]]), SERVER, new Set(['k8s-core'])), 'consensus');
+  // When every matching preferred concept is blocked on a reading prereq, it falls back cleanly to array order.
+  assert.equal(nextConcept(new Map([['build-artifact', st('reading')]]), SERVER, new Set(['gitops'])), 'process');
+
+  // Cycle guard on malformed synthetic graph does not loop infinitely.
+  const cyclic: Concept[] = [
+    { id: 'x', deck: 'linux', tier: 'core', name: 'X', skills: ['vpc'], prereqs: ['y'], focus: 'X mechanism and misconception.' },
+    { id: 'y', deck: 'linux', tier: 'core', name: 'Y', skills: [], prereqs: ['x'], focus: 'Y mechanism and misconception.' },
+  ];
+  const byId = new Map(cyclic.map((c) => [c.id, c]));
+  assert.equal(resolvePrereq('x', new Map(), byId, new Set()), null);
+  assert.equal(nextConcept(new Map(), cyclic, new Set(['vpc'])), null);
+});
+
+test('pickSession: up to 3 due reviews oldest first, backlog guard on due > 3, spare only when due < 3', () => {
+  // 2 due: both picked, plus next and spare.
+  const s2 = new Map<string, StateLite>([
     ['process', st('learning', { nextReviewAt: NOW - 3 * DAY })],
-    ['syscall', st('learning', { nextReviewAt: NOW - DAY })],
     ['thread', st('learning', { nextReviewAt: NOW - 2 * DAY })],
     ['virtual-memory', st('learning', { nextReviewAt: NOW + DAY })],
+  ]);
+  const p2 = pickSession(s2, NOW);
+  assert.deepEqual(p2.reviews, ['process', 'thread']);
+  assert.equal(p2.next, 'syscall');
+  assert.equal(p2.spare, 'stack-heap');
+
+  // With Track prefer skills, spare also follows the Track preference.
+  const pPrefer = pickSession(new Map([['process', st('learning')]]), NOW, SERVER, new Set(['k8s-core']));
+  assert.equal(pPrefer.next, 'signals');
+  assert.equal(pPrefer.spare, 'virtual-memory');
+
+  // 3 due (=== MAX_REVIEWS): 3 reviews picked, next picked, spare is null.
+  const s3 = new Map<string, StateLite>([
+    ...s2,
+    ['syscall', st('learning', { nextReviewAt: NOW - DAY })],
     ['stack-heap', st('learned')],
   ]);
-  const p = pickSession(s, NOW);
-  assert.deepEqual(p.reviews, ['process', 'thread']);
-  assert.equal(p.next, 'file-descriptor');
-  assert.equal(p.spare, 'permissions');
-  s.set('signals', st('reading'));
-  assert.equal(pickSession(s, NOW).next, 'signals');
-  s.set('not-a-concept', st('learning', { nextReviewAt: NOW - 9 * DAY }));
-  assert.ok(!pickSession(s, NOW).reviews.includes('not-a-concept'));
+  const p3 = pickSession(s3, NOW);
+  assert.deepEqual(p3.reviews, ['process', 'thread', 'syscall']);
+  assert.equal(p3.next, 'file-descriptor');
+  assert.equal(p3.spare, null);
+
+  // 4 due (> MAX_REVIEWS): 3 reviews picked, no brand-new lesson, no spare.
+  const s4 = new Map<string, StateLite>([
+    ...s3,
+    ['file-descriptor', st('learning', { nextReviewAt: NOW - 4 * DAY })],
+  ]);
+  const p4 = pickSession(s4, NOW);
+  assert.deepEqual(p4.reviews, ['file-descriptor', 'process', 'thread']);
+  assert.equal(p4.next, null);
+  assert.equal(p4.spare, null);
+
+  // Already reading lesson still finishes even when > 3 reviews are due; stray ids are ignored.
+  s4.set('signals', st('reading'));
+  s4.set('not-a-concept', st('learning', { nextReviewAt: NOW - 9 * DAY }));
+  const pReading = pickSession(s4, NOW);
+  assert.equal(pReading.next, 'signals');
+  assert.equal(pReading.spare, null);
+  assert.ok(!pReading.reviews.includes('not-a-concept'));
 });
 
 test('levelFor, nextKind and deckStuck', () => {

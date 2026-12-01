@@ -17,7 +17,7 @@ khó dần, mỗi lần một góc khác. Không hỏi thứ chưa dạy.
 |---|---|
 | 1 | Tên: **basics**. Trang con của `practice` (`drill · interview · review · basics`), một dòng trên Today |
 | 2 | Vòng lặp: lesson (đọc ~3 phút) → check (1 câu dễ, ngay sau bài) → review (Leitner 1/3/7/14/30 ngày, câu khó dần) |
-| 3 | Một phiên trưa: **1 bài mới + tối đa 2 câu ôn** (~5-7 phút). Hôm bận chỉ ôn |
+| 3 | Một phiên trưa: **1 bài mới + tối đa 3 câu ôn** (~6-7 phút, cập nhật 2026-12-01 từ 2 -> 3). Chỉ mở bài mới khi `due <= 3`, ẩn `one more` khi `due >= 3`. Hôm bận chỉ ôn |
 | 4 | Lịch ôn Leitner gắn với **concept**, không gắn với câu hỏi. Mỗi lần ôn là một câu mới, góc khác |
 | 5 | Concept có thứ tự và `prereqs` (concept gốc). Bài mới chỉ mở khi concept gốc đã học |
 | 6 | Bài học viết **một lần** cho mỗi concept (model mạnh), lưu lại như sách riêng. Có nút `looks wrong` để viết lại |
@@ -31,6 +31,8 @@ Ngoài phạm vi MVP: xem mục 10.
 ---
 
 ## 1. Deck và concept
+
+> Đã mở rộng ở mục 11: 8 deck, 108 concept `core`, có trường `tier: 'core' | 'deep'`.
 
 Danh mục cố định trong code: `functions/src/basics/catalog.ts` (pure, test import được), client có bản sao nhẹ
 (id, deck, name, prereqs) trong `src/lib/basics-catalog.ts`. Một test giữ hai bên giống nhau (giống drill catalog).
@@ -140,6 +142,8 @@ Một câu gồm: `prompt`, `options`, `answer` (index), `why` (3 dòng chuỗi 
 ---
 
 ## 4. Một phiên và luật chọn (pure, có test)
+
+> Đã cập nhật ở mục 11: tối đa 3 câu ôn, chỉ mở bài mới khi `due <= 3`, ưu tiên theo Track (nhưng `core` luôn xong trước `deep`).
 
 `functions/src/basics/pick.ts` (pure):
 
@@ -301,12 +305,27 @@ Ghi chú khi làm (2026-11-27):
 - **Lab cuối tuần** (thứ 7, CN, sau phiên): concept đã ôn ít nhất 1 lần, có skill, chưa làm lab. Callable `basicsLab`
   viết một lần (`basicLabs/{id}`), chạy trong container Docker dùng xong bỏ. Bấm `done` → bằng chứng level 2
   `kind: 'lab'` cho các skill của concept (đúng nguyên tắc 3: làm thật).
-- Map: một dòng `basics · N/64 started · M learned`.
+- Map: một dòng `basics · N/64 started · M learned` (tự cập nhật thành `N/108` ở v2).
 
-## 11. Để sau
+## 11. Basics v2 (2026-12-01)
+
+Chủ app chốt nâng `MAX_REVIEWS` từ 2 -> 3 (nhịp bền vững ~0,5 bài mới/ngày), chia làm 2 đợt để tránh dồn nợ ôn tập và giữ chất lượng nội dung.
+
+### Đợt 1 (xong 2026-12-01): 108 concept `core` / 8 deck
+- Thứ tự mảng (cũng là thứ tự học mặc định): `linux` (16) -> `network` (18) -> `security` (9) -> `kubernetes` (12) -> `data` (13) -> `runtime` (13) -> `distributed` (14) -> `delivery` (13).
+- Thêm `tier: 'core' | 'deep'`: `nextConcept` quét theo `tier` (`core` luôn xong hết trước `deep`). Không có concept `core` nào phụ thuộc `deep`.
+- **Track-aware:** `prepareDay` luôn gọi `loadWork()` và truyền skill của Track đang chạy vào `pickSession`. Trong từng `tier`, concept khớp skill của Track được ưu tiên trước; `resolvePrereq` tự đi ngược DAG (có chặn vòng) để dạy prereq gốc còn thiếu trước.
+- **Chống dồn nợ Leitner:** chỉ mở bài mới khi `due.length <= MAX_REVIEWS` (3), và chỉ chuẩn bị `spare` ("one more") khi `due.length < MAX_REVIEWS`.
+- **UI:** Library giữ nguyên 8 deck, nhóm `deep` nằm trong fold con gập sẵn khi có bài. `knownNames` giữ nguyên để câu level 3 nối được chéo deck.
+
+### Đợt 2 (mở sau): 24 concept `deep` (~132 tổng)
+- **Điều kiện mở:** khi ~70% `core` hiện có đã `started`. Khi 3 bài `deep` đầu tiên được viết, chủ app tự kiểm lại với `readMore` như chuẩn MVP.
+- Danh sách 24 bài `deep` dự kiến: `swap-thrashing`, `systemd-units`, `linux-capabilities`, `http2-grpc`, `cdn-edge`, `key-rotation`, `supply-chain`, `container-escape`, `tokenization`, `audit-logs`, `k8s-hpa-pdb`, `k8s-admission`, `k8s-operators`, `mvcc-vacuum`, `pooler-modes`, `lsm-vs-btree`, `profiling-flamegraphs`, `serverless-cold-start`, `distributed-clocks`, `leader-leases`, `consistent-hashing`, `consistency-models`, `trace-sampling`, `iac-modules-blast`.
+
+## 12. Để sau
 - Gợi ý thêm OSTEP làm một khóa trong `learn` cho buổi tối / cuối tuần.
 
-## 12. Ghi chú cũ: Để sau (Phase 2) trước khi làm
+## 13. Ghi chú cũ: Để sau (Phase 2) trước khi làm
 
 - 4 deck còn lại (`data`, `runtime`, `distributed`, `delivery`).
 - Kiểu câu `order` (xếp bước) và `which command` (lệnh nào cho thấy điều này).

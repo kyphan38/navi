@@ -11,7 +11,7 @@ import { CardStep, LessonStep, useLesson } from '@/components/basics/Steps';
 import { useBasics } from '@/hooks/useBasics';
 import { useNow } from '@/hooks/useNow';
 import { aiError, basicsNow } from '@/lib/ai';
-import { CONCEPTS, DECKS } from '@/lib/basics-catalog';
+import { CONCEPTS, DECKS, type ConceptInfo } from '@/lib/basics-catalog';
 import { explainPick, labPick, nextReviewIn, sessionSteps } from '@/lib/basics';
 import { parseDay } from '@/lib/day';
 import type { BasicState } from '@/types/navi';
@@ -40,38 +40,55 @@ function LibraryLesson({ uid, id }: { uid: string; id: string }) {
 /** All concepts by deck; tap one you have started to read its lesson again. */
 function Library({ uid, states }: { uid: string; states: ReadonlyMap<string, BasicState> }) {
   const [open, setOpen] = useState<string | null>(null);
+  const isStarted = (id: string) => {
+    const s = states.get(id);
+    return !!s && s.status !== 'reading';
+  };
+  const renderList = (items: readonly ConceptInfo[]) => (
+    <ul className="ml-1 border-l border-line pl-4">
+      {items.map((c) => {
+        const st = statusOf(c.id, states);
+        const readable = states.has(c.id);
+        return (
+          <li key={c.id}>
+            <button
+              type="button"
+              disabled={!readable}
+              aria-expanded={open === c.id}
+              onClick={() => setOpen(open === c.id ? null : c.id)}
+              className="flex w-full items-baseline gap-3 py-1.5 text-left text-[15px] disabled:cursor-default"
+            >
+              <span className={`min-w-0 flex-1 truncate ${readable ? 'text-ink' : st === 'later' ? 'text-faint' : 'text-muted'}`}>{c.name}</span>
+              <span className="shrink-0 font-mono text-[11px] text-faint">{st}</span>
+            </button>
+            {open === c.id && (
+              <div className="mb-4 mt-1">
+                <LibraryLesson uid={uid} id={c.id} />
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
   return (
     <div>
       {DECKS.map((deck) => {
         const list = CONCEPTS.filter((c) => c.deck === deck);
-        const learned = list.filter((c) => states.get(c.id) && states.get(c.id)!.status !== 'reading').length;
+        const core = list.filter((c) => c.tier === 'core');
+        const deep = list.filter((c) => c.tier === 'deep');
+        const learned = list.filter((c) => isStarted(c.id)).length;
+        const deepStarted = deep.filter((c) => isStarted(c.id)).length;
         return (
           <Fold key={deck} title={deck} meta={`${learned}/${list.length}`} strong>
-            <ul className="ml-1 border-l border-line pl-4">
-              {list.map((c) => {
-                const st = statusOf(c.id, states);
-                const readable = states.has(c.id);
-                return (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      disabled={!readable}
-                      aria-expanded={open === c.id}
-                      onClick={() => setOpen(open === c.id ? null : c.id)}
-                      className="flex w-full items-baseline gap-3 py-1.5 text-left text-[15px] disabled:cursor-default"
-                    >
-                      <span className={`min-w-0 flex-1 truncate ${readable ? 'text-ink' : st === 'later' ? 'text-faint' : 'text-muted'}`}>{c.name}</span>
-                      <span className="shrink-0 font-mono text-[11px] text-faint">{st}</span>
-                    </button>
-                    {open === c.id && (
-                      <div className="mb-4 mt-1">
-                        <LibraryLesson uid={uid} id={c.id} />
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            {renderList(core)}
+            {deep.length > 0 && (
+              <div className="mt-2">
+                <Fold title="deep" meta={`${deepStarted}/${deep.length}`}>
+                  {renderList(deep)}
+                </Fold>
+              </div>
+            )}
           </Fold>
         );
       })}
@@ -80,8 +97,8 @@ function Library({ uid, states }: { uid: string; states: ReadonlyMap<string, Bas
 }
 
 /**
- * Practice > basics (PLAN-basics.md 8): today's session (a new lesson with its
- * check, then up to 2 reviews), then the library of every concept.
+ * Practice > basics (PLAN-basics.md 8, 11): today's session (a new lesson with its
+ * check, then up to 3 reviews), then the library of every concept.
  */
 export default function BasicsView() {
   const { uid, day, states, dayDoc, cards, ready } = useBasics();

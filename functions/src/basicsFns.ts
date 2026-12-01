@@ -60,17 +60,20 @@ async function loadWork(uid: string, now: number): Promise<{ track: Set<string>;
 export async function prepareDay(uid: string, now: number): Promise<string> {
   const db = getFirestore();
   const day = vnDay(now);
-  const [states, profile] = await Promise.all([loadStates(uid), loadProfile(uid)]);
-  const picked = pickSession(states, now);
-  const { next, spare } = picked;
-  const reviews = [...picked.reviews];
-  // Fewer than 2 reviews due: one learned concept that fits what you work on now.
-  const links = new Map<string, string>();
-  if (reviews.length < MAX_REVIEWS) {
-    const work = await loadWork(uid, now).catch((err) => {
+  const [states, profile, work] = await Promise.all([
+    loadStates(uid),
+    loadProfile(uid),
+    loadWork(uid, now).catch((err) => {
       logger.warn('basics work signals failed', err instanceof Error ? err.message : String(err));
       return { track: new Set<string>(), drills: new Set<string>(), terms: [] as string[] };
-    });
+    }),
+  ]);
+  const picked = pickSession(states, now, CONCEPTS, work.track);
+  const { next, spare } = picked;
+  const reviews = [...picked.reviews];
+  // Fewer than MAX_REVIEWS reviews due: one learned concept that fits what you work on now.
+  const links = new Map<string, string>();
+  if (reviews.length < MAX_REVIEWS) {
     const l = linkedConcept(states, { skills: new Set([...work.track, ...work.drills]), terms: work.terms }, reviews, now);
     if (l) {
       reviews.push(l.id);
