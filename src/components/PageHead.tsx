@@ -18,7 +18,8 @@ export default function PageHead({ title, meta }: { title: string; meta?: ReactN
       {pages.length && current ? (
         <>
           {/* Phones only: the rail lists these pages on wide screens. */}
-          <nav aria-label="Pages here" className="flex gap-4 font-mono text-[13px] tracking-[0.12em] md:hidden">
+          {/* Wraps: five practice pages do not fit one line at 360px. */}
+          <nav aria-label="Pages here" className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 font-mono text-[13px] tracking-[0.12em] md:hidden">
             {pages.map((p) =>
               p.href === current ? (
                 <h1 key={p.href} aria-current="page" className="text-ink">

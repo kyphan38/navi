@@ -130,6 +130,22 @@ await expect('owner puts a track on a learning milestone', false, () =>
 );
 await deleteDoc(mine('milestones', 'rules-check-track')).catch(() => {});
 
+// Personal analogies (PLAN-explain.md 6.2).
+const analogy = { term: 'Retry storm', category: 'payments', plain: 'Many retries at once.', analogy: 'Everyone pressing redial at once.', createdAt: 1, updatedAt: 1 };
+await expect('owner writes a valid analogy', true, () => setDoc(mine('analogies', 'rules-check'), analogy));
+await expect('owner reads an analogy', true, () => getDoc(mine('analogies', 'rules-check')));
+await expect('owner updates an analogy', true, () => setDoc(mine('analogies', 'rules-check'), { ...analogy, plain: 'x', updatedAt: 2 }));
+await expect('owner changes analogy createdAt', false, () => setDoc(mine('analogies', 'rules-check'), { ...analogy, createdAt: 9, updatedAt: 3 }));
+await expect('owner writes an analogy with a bad category', false, () => setDoc(mine('analogies', 'rules-check-2'), { ...analogy, category: 'misc' }));
+await expect('owner writes a too long analogy', false, () => setDoc(mine('analogies', 'rules-check-2'), { ...analogy, analogy: 'x'.repeat(501) }));
+await expect('owner writes a too long term', false, () => setDoc(mine('analogies', 'rules-check-2'), { ...analogy, term: 'x'.repeat(121) }));
+await expect('owner writes an analogy with an unknown key', false, () => setDoc(mine('analogies', 'rules-check-2'), { ...analogy, forBusiness: 'x' }));
+await expect('owner writes an analogy without stamps', false, () => setDoc(mine('analogies', 'rules-check-2'), { term: 'x', category: 'payments', plain: '', analogy: 'y' }));
+await expect('stranger reads owner analogy', false, () => getDoc(doc(stranger.db, 'users', me.uid, 'analogies', 'rules-check')));
+await expect('owner deletes an analogy', true, () => deleteDoc(mine('analogies', 'rules-check')));
+await expect('owner writes an explain rewrite', false, () => setDoc(mine('explainRewrites', 'x'), { rewrite: 'x' }));
+await expect('owner reads explain rewrites', true, () => getDoc(mine('explainRewrites', 'x')));
+
 if (savedProfile.exists()) await setDoc(mine('meta', 'profile'), savedProfile.data());
 
 await Promise.all(apps.map((a) => deleteApp(a)));

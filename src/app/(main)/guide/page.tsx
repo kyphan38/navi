@@ -10,7 +10,7 @@ const BLOCKS: Block[] = [
     title: 'places',
     lines: [
       'Six places: today, practice, learn, map, career, settings.',
-      'practice holds drill, interview, review and basics. learn holds your courses, terms and news. career holds your target role, ask a senior, stories, 1:1 prep and the brag doc.',
+      'practice holds drill, interview, review, basics and explain. learn holds your courses, terms and news. career holds your target role, ask a senior, stories, 1:1 prep and the brag doc.',
       'On a wide screen the rail on the left lists every page under its place. review shows how many items are due. On a phone, switch pages with the words at the top of the page.',
       'drill, basics and review show today\'s loop at the top: a gray dot is done, the black dot is where you are.',
       'After a drill, where this went shows what moved: new terms to terms, mistakes to review.',
@@ -122,6 +122,19 @@ const BLOCKS: Block[] = [
       '5 questions, one at a time. After an answer, the interviewer may ask one follow-up.',
       'At the end you get a score per question, a better answer for each, and 2-3 things to practise.',
       'Behavioral questions use your saved stories.',
+    ],
+  },
+  {
+    title: 'explain',
+    lines: [
+      'Ready help for explaining a tech problem to people outside DevOps, in writing or on a call. No AI, works offline.',
+      'Pick who you talk to: dev/qe, pm, business or exec/audit. all shows everything.',
+      'lens (when you pick a person): what they care about, a first line, words to swap, and the same sample incident written and spoken.',
+      'frames: 6 fixed shapes, like I-S-A-N for an incident update (impact, safety, action, next update). Open one to see the steps, a template, and a before and after.',
+      'analogy bank: about 30 tech terms with plain words, an everyday comparison, and a line for dev/qe and for business. Search or pick a group.',
+      '+ add yours saves your own analogy. It is checked first for internal data like IPs, hosts, account ids and emails, and it is never sent to AI.',
+      '5-second check: tick the 5 points before you send or join a call. Nothing is saved.',
+      'copy (on hover, always shown on a phone) copies a template or a line.',
     ],
   },
   {

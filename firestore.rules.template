@@ -205,6 +205,29 @@ service cloud.firestore {
         && stamps(d);
     }
 
+    // Personal analogies for /explain/ (PLAN-explain.md 6.2). Never sent to AI.
+    function validAnalogy(d) {
+      return d.keys().hasOnly(['term','category','plain','analogy','createdAt','updatedAt'])
+        && d.keys().hasAll(['term','category','plain','analogy','createdAt','updatedAt'])
+        && str(d.term, 120) && d.term.size() > 0
+        && d.category in ['payments','network-tls','k8s-compute','data-cache','delivery-security']
+        && str(d.plain, 300)
+        && str(d.analogy, 500) && d.analogy.size() > 0
+        && stamps(d);
+    }
+
+    match /users/{uid}/analogies/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && validAnalogy(request.resource.data);
+      allow update: if isOwner(uid) && validAnalogy(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+    }
+    // Rewrite results (P2): written only by Functions, never the raw draft.
+    match /users/{uid}/explainRewrites/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if false;
+    }
+
     match /users/{uid}/meta/role {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid) && validRole(request.resource.data);

@@ -26,6 +26,14 @@ Chủ app chốt hướng ngày 2026-12-01. Đọc `../AGENTS.md` (không em das
 | 4 | **Vị trí trong `noda`:** 4 preset mới trong nhóm `'Work'` ở `noda/src/lib/talk/presets.ts`, cộng thêm hỗ trợ mở sẵn từ URL fragment của `navi` (không dùng chung database, không tự động gọi Gemini khi mở link). |
 | 5 | **Tuân thủ nguyên tắc bất biến `navi`:** Playbook và Rewrite **không** tự tăng skill level (#3); không streak/huy hiệu (#4); chặn dữ liệu nội bộ ngân hàng ở cả trình duyệt và server (#6); chỉ xám theo `DESIGN.md` (#7); static export, chỉ gọi AI qua Cloud Functions (#8); mọi file mới giữ dưới 500 dòng. |
 
+### 3 điểm mở đã chốt (2026-12-02, giữ mặc định của plan)
+
+| # | Điểm | Chốt |
+|---|---|---|
+| A | Lịch sử Rewrite (`explainRewrites`) | Chỉ lưu kết quả rewrite + `jargonLeaks` (không lưu `draft` thô). Bỏ field `draft` khỏi `ExplainRewriteDoc`. |
+| B | Cầu nối `navi -> noda` | Giữ cả `#preset=` và `#draftTitle=&draftNotes=`, luôn kèm nút `copy for meeting`. |
+| C | Kiến trúc P3 | Gộp `explain-translate` và `explain-pushback` vào `drill` engine sẵn có (không tách màn chấm riêng). |
+
 ### Ranh giới với các drill hiện có trong `navi`
 
 `navi` đã có `three-audiences`, `status-update`, `say-no`, `business-impact` trong `functions/src/drill/catalog.ts`. Chúng là bài drill nhiều vòng theo một kịch bản đơn lẻ, không phải bộ khung dùng lại hằng ngày:
@@ -123,7 +131,7 @@ Công cụ dùng thật trong ngày: dán bản nháp tin nhắn Slack, email, m
    - Cuối kết quả có 2 nút chữ nhỏ: `copy for meeting` (luôn chạy được kể cả trên iOS PWA) và `speak in noda ›` (chuyển bản viết lại đã làm sạch sang `noda`).
 7. **Lịch sử rewrite (`users/{uid}/explainRewrites/{id}`):**
    - Lưu tối đa **20 bản gần nhất** (server tự xóa bản cũ nhất khi vượt quá 20 ngay sau mỗi lần ghi, chỉ lưu khi đã qua `findInternalData`).
-   - Mặc định chỉ lưu phần kết quả (`oneLineLead`, `rewrite`, `jargonLeaks`, `audienceWorries`, `missing`, `audience`, `channel`, `createdAt`) và **không** lưu bản nháp thô (`draft`) nếu chủ app muốn giảm rủi ro lưu text công việc trên cloud (hoặc lưu kèm tùy chọn xóa từng dòng - mục cần chủ app chốt ở câu hỏi cuối).
+   - Chỉ lưu phần kết quả (`oneLineLead`, `rewrite`, `jargonLeaks`, `audienceWorries`, `missing`, `audience`, `channel`, `createdAt`), **không** lưu bản nháp thô (`draft`) (chốt A, 2026-12-02).
 
 ### 3.2. Schema & Prompt (`navi/functions/src/explain.ts`)
 
@@ -227,7 +235,6 @@ export type ExplainRewriteDoc = {
   id: string;
   audience: ExplainAudience;
   channel: ExplainChannel;
-  draft?: string; // optional depending on owner privacy choice
   oneLineLead: string;
   rewrite: string;
   jargonLeaks: { term: string; why: string; swap: string }[];
