@@ -32,7 +32,7 @@ Ngoài phạm vi MVP: xem mục 10.
 
 ## 1. Deck và concept
 
-> Đã mở rộng ở mục 11: 8 deck, 108 concept `core`, có trường `tier: 'core' | 'deep'`.
+> Đã mở rộng ở mục 11: 8 deck, 108 concept `core` + 24 concept `deep` (132 tổng), có trường `tier: 'core' | 'deep'`.
 
 Danh mục cố định trong code: `functions/src/basics/catalog.ts` (pure, test import được), client có bản sao nhẹ
 (id, deck, name, prereqs) trong `src/lib/basics-catalog.ts`. Một test giữ hai bên giống nhau (giống drill catalog).
@@ -305,7 +305,7 @@ Ghi chú khi làm (2026-11-27):
 - **Lab cuối tuần** (thứ 7, CN, sau phiên): concept đã ôn ít nhất 1 lần, có skill, chưa làm lab. Callable `basicsLab`
   viết một lần (`basicLabs/{id}`), chạy trong container Docker dùng xong bỏ. Bấm `done` → bằng chứng level 2
   `kind: 'lab'` cho các skill của concept (đúng nguyên tắc 3: làm thật).
-- Map: một dòng `basics · N/64 started · M learned` (tự cập nhật thành `N/108` ở v2).
+- Map: một dòng `basics · N/64 started · M learned` (tự cập nhật thành `N/132` ở v2).
 
 ## 11. Basics v2 (2026-12-01)
 
@@ -318,9 +318,11 @@ Chủ app chốt nâng `MAX_REVIEWS` từ 2 -> 3 (nhịp bền vững ~0,5 bài 
 - **Chống dồn nợ Leitner:** chỉ mở bài mới khi `due.length <= MAX_REVIEWS` (3), và chỉ chuẩn bị `spare` ("one more") khi `due.length < MAX_REVIEWS`.
 - **UI:** Library giữ nguyên 8 deck, nhóm `deep` nằm trong fold con gập sẵn khi có bài. `knownNames` giữ nguyên để câu level 3 nối được chéo deck.
 
-### Đợt 2 (mở sau): 24 concept `deep` (~132 tổng)
-- **Điều kiện mở:** khi ~70% `core` hiện có đã `started`. Khi 3 bài `deep` đầu tiên được viết, chủ app tự kiểm lại với `readMore` như chuẩn MVP.
-- Danh sách 24 bài `deep` dự kiến: `swap-thrashing`, `systemd-units`, `linux-capabilities`, `http2-grpc`, `cdn-edge`, `key-rotation`, `supply-chain`, `container-escape`, `tokenization`, `audit-logs`, `k8s-hpa-pdb`, `k8s-admission`, `k8s-operators`, `mvcc-vacuum`, `pooler-modes`, `lsm-vs-btree`, `profiling-flamegraphs`, `serverless-cold-start`, `distributed-clocks`, `leader-leases`, `consistent-hashing`, `consistency-models`, `trace-sampling`, `iac-modules-blast`.
+### Đợt 2 (viết xong 2026-12-02): 24 concept `deep` (132 tổng)
+- Chủ app mở sớm (chưa tới ~70% `core` started). An toàn vì `nextConcept` chỉ mở `deep` khi mọi `core` đã `started`, nên người học chưa thấy bài `deep` nào cho tới lúc đó.
+- Bài `deep` nằm cuối deck của nó; prereq của `deep` có thể là `core` hoặc `deep` đứng trước (ví dụ `container-escape` cần `linux-capabilities`).
+- Khi 3 bài `deep` đầu tiên được sinh ra, chủ app tự kiểm lại với `readMore` như chuẩn MVP.
+- Danh sách 24 bài `deep`: `swap-thrashing`, `systemd-units`, `linux-capabilities`, `http2-grpc`, `cdn-edge`, `key-rotation`, `supply-chain`, `container-escape`, `tokenization`, `audit-logs`, `k8s-hpa-pdb`, `k8s-admission`, `k8s-operators`, `mvcc-vacuum`, `pooler-modes`, `lsm-vs-btree`, `profiling-flamegraphs`, `serverless-cold-start`, `distributed-clocks`, `leader-leases`, `consistent-hashing`, `consistency-models`, `trace-sampling`, `iac-modules-blast`.
 
 ## 12. Để sau
 - Gợi ý thêm OSTEP làm một khóa trong `learn` cho buổi tối / cuối tuần.

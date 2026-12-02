@@ -21,6 +21,7 @@ const BLOCKS: Block[] = [
     title: 'basics',
     lines: [
       'Foundations in 8 decks (linux, network, security, kubernetes, data, runtime, distributed with SRE, delivery), a few minutes a day: first learn, then practise.',
+      'Each deck has core concepts and a few deep ones. Deep ones start only after every core concept is started. The library keeps them folded under deep.',
       'Each day: one new lesson with a check question right after it, and up to 3 review questions. It is ready every morning, so there is no wait.',
       'When more than 3 reviews are due, today is reviews only so the queue stays clear. When a track is running, its skills come up first, after the basics they need.',
       'A lesson has fixed parts: the problem, how it works, a picture, a command to see it yourself, a common mistake, where you meet it at work.',

@@ -40,7 +40,8 @@ test('catalog: unique valid ids, deck grouping, prereqs exist earlier, core neve
     for (const k of c.skills) assert.ok(skillIds.has(k), `${c.id}: unknown skill ${k}`);
     byId.set(c.id, c);
   }
-  assert.equal(SERVER.length, 108);
+  assert.equal(SERVER.length, 132);
+  assert.equal(SERVER.filter((c) => c.tier === 'deep').length, 24);
 });
 
 test('nextConcept: array order, tier order (core before deep), prereqs must be started', () => {
