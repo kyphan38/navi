@@ -1,6 +1,7 @@
 'use client';
 
-import { Block, CopyWord } from '@/components/explain/bits';
+import { Block, CopyWord, NodaLink } from '@/components/explain/bits';
+import { draftLink } from '@/lib/noda-link';
 import type { ExplainRewriteResult } from '@/types/explain';
 
 function Label({ children }: { children: string }) {
@@ -9,6 +10,7 @@ function Label({ children }: { children: string }) {
 
 /** One rewrite: lead, text to send, jargon that leaked, what the reader will ask, what is missing. */
 export default function RewriteResult({ r }: { r: ExplainRewriteResult }) {
+  const link = draftLink(r.oneLineLead, r.rewrite);
   return (
     <div className="space-y-6">
       <Block label="first line" text={r.oneLineLead} />
@@ -54,8 +56,11 @@ export default function RewriteResult({ r }: { r: ExplainRewriteResult }) {
         </div>
       )}
 
-      {/* Works in the iOS home-screen app too, where a link to noda opens Safari. */}
-      <CopyWord text={`${r.oneLineLead}\n\n${r.rewrite}`} label="copy for meeting" always />
+      {/* Copy works in the iOS home-screen app too, where a link to noda opens Safari. */}
+      <div className="flex flex-wrap items-baseline gap-5">
+        <CopyWord text={`${r.oneLineLead}\n\n${r.rewrite}`} label="copy for meeting" always />
+        {link && <NodaLink href={link} />}
+      </div>
     </div>
   );
 }

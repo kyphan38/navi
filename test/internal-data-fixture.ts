@@ -10,6 +10,7 @@ export const INTERNAL_DATA_CASES: readonly [text: string, found: readonly string
   ['call pay-core.svc.internal now', ['an internal host name']],
   ['host ip-10-0-1-23 is down', ['a server host name']],
   ['ask minh@bank.com', ['an email address']],
+  ['upgrade next@16.0.1 and node@18.x', []],
   // Cards: Luhn-valid numbers in one run or in groups; a random 16 digits is a long number.
   ['card 4111 1111 1111 1111 failed', ['a card number']],
   ['card 4111-1111-1111-1111 failed', ['a card number']],

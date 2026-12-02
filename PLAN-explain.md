@@ -220,6 +220,17 @@ Kiểm tra thực tế: `noda/functions/src/lib/talkTurn.ts:63` đã có sẵn `
 
 ---
 
+### Ghi chú khi làm P4 (2026-12-02)
+
+- `noda`: 4 preset `explain-*` ở nhóm Work. `findInternalData` chép từ navi sang `functions/src/lib/internalData.ts` và `src/lib/talk/internal-data.ts`, dùng chung fixture (copy y nguyên). Test chỉ so 2 bản trong noda; khi sửa guard phải sửa cả 4 bản và 2 fixture.
+- Server chặn dữ liệu nội bộ ở title, details và notes của mọi topic. Notes của topic `lesson` (transcript clip công khai) không bị chặn.
+- Rule email đổi: phần cuối domain phải là chữ, để `next@16.0.1` không bị coi là email (cả navi và noda).
+- Link `#preset=` đánh dấu đúng dòng và mở đúng nhóm. `#draftTitle/draftNotes` điền sẵn form, form chặn nút Make topic nếu có dữ liệu nội bộ. `?topic=` thắng prefill. Dán link vào tab Talk đang mở: không reload; nếu đang mở một topic thì prefill chờ tới lần mở Talk sau.
+- navi: `speak in noda ›` ở lens (preset) và dưới kết quả rewrite (draft). Practice tab không có link vì drill chạy ở `/drill/play/`.
+- Eval: 4 task `talk-topic:explain-*` + 1 `talk-turn:explain-pm` (audio làm bằng `say` của macOS). Lần đầu talk-turn mất 48s (giới hạn thật 45s), các lần sau 15-23s.
+
+---
+
 ## 6. Mô hình dữ liệu & Firestore Rules (`navi`)
 
 ### 6.1. Types mới trong `navi/src/types/explain.ts`

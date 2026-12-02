@@ -4,8 +4,9 @@ import { useState } from 'react';
 
 import Fold from '@/components/Fold';
 import AnalogyBank from '@/components/explain/AnalogyBank';
-import { Block, CopyWord, SectionTitle, WordPick } from '@/components/explain/bits';
+import { Block, CopyWord, NodaLink, SectionTitle, WordPick } from '@/components/explain/bits';
 import { AUDIENCES, CHECKLIST, framesFor, lensOf } from '@/lib/explain-playbook';
+import { presetLink } from '@/lib/noda-link';
 import type { AudienceLens, ExplainAudience, ExplainFrame } from '@/types/explain';
 
 type Pick = ExplainAudience | 'all';
@@ -112,6 +113,9 @@ export default function PlaybookTab() {
         <section>
           <SectionTitle>lens</SectionTitle>
           <Lens lens={lensOf(who)} />
+          <div className="mt-6">
+            <NodaLink href={presetLink(who)} />
+          </div>
         </section>
       )}
 

@@ -50,6 +50,15 @@ export function CopyWord({ text, label = 'copy', always = false }: { text: strin
   );
 }
 
+/** Opens noda Talk in a new tab. The link carries text only in its fragment. */
+export function NodaLink({ href }: { href: string }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="shrink-0 font-mono text-[12px] text-faint transition-colors hover:text-ink active:text-ink">
+      speak in noda ›
+    </a>
+  );
+}
+
 /** Text meant to copy as is: mono, keeps line breaks, wraps long words. */
 export function Block({ label, text, children }: { label: string; text: string; children?: ReactNode }) {
   return (

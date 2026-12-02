@@ -26,7 +26,8 @@ export function findInternalData(raw: string): string[] {
   if (/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/.test(text)) found.push('an access key');
   if (/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|local|corp|lan|intra)\b/i.test(text)) found.push('an internal host name');
   if (/\bip-\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3}\b/i.test(text)) found.push('a server host name');
-  if (/\b[\w.+-]+@[\w-]+\.[\w.-]+\b/.test(text)) found.push('an email address');
+  // The domain ends in letters, so "next@16.0.1" (a package version) is not an email.
+  if (/\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/i.test(text)) found.push('an email address');
 
   // Card numbers: 13-19 digits in one run, or in groups split by spaces or dashes.
   const cardRuns = [...text.matchAll(/(?<![\d.-])(?:\d{13,19}|\d{4}[ -]\d{4,6}[ -]\d{4,5}(?:[ -]\d{1,4}){0,2})(?!\d|[.-]\d)/g)].map((m) => m[0].replace(/\D/g, ''));
