@@ -11,6 +11,9 @@ import { ownDrillPath, scenarioFromDrill } from './drill/from-drill.ts';
 import { fakeAnswer, fakeFinish, fakeStart } from './drill/fake.ts';
 import { ANSWER_SCHEMA, FINISH_SCHEMA, START_SCHEMA, buildAnswerPrompt, buildFinishPrompt, buildStartPrompt, cleanAnswer, parseAnswer, parseFinish, parseStart, type DrillKey, type Round, type ScenarioSource } from './drill/prompts.ts';
 import { GEMINI_MODEL_START, GEMINI_THINKING_START, GEMINI_MODEL_FINISH, GEMINI_THINKING_FINISH, thinkingOf, DAY, OPTS, guard, ask, loadProfile } from './shared.ts';
+
+// The strong start and finish model took over 85 s on production (2026-12-02): give it most of the budget.
+const SLOW_CALL_MS = 145_000;
 import { saveTerms } from './termFns.ts';
 import { runTrackedJob } from './aiJobs.ts';
 
@@ -92,6 +95,7 @@ export async function startDrill(uid: string, input: StartInput): Promise<string
     model: GEMINI_MODEL_START.value(),
     thinking: thinkingOf(GEMINI_THINKING_START.value()),
     temperature: 0.9,
+    timeoutMs: SLOW_CALL_MS,
   });
 
   const db = getFirestore();
@@ -236,7 +240,7 @@ export const drillFinish = onCall(OPTS, async (req) => {
     FINISH_SCHEMA,
     (t) => parseFinish(t, drill.type),
     fakeFinish,
-    { model: GEMINI_MODEL_FINISH.value(), thinking: thinkingOf(GEMINI_THINKING_FINISH.value()), temperature: 0.4 },
+    { model: GEMINI_MODEL_FINISH.value(), thinking: thinkingOf(GEMINI_THINKING_FINISH.value()), temperature: 0.4, timeoutMs: SLOW_CALL_MS },
   );
 
   const now = Date.now();

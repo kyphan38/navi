@@ -10,6 +10,7 @@ import { HttpsError } from 'firebase-functions/https';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { isAllowed } from './access.ts';
 import { type Profile } from './drill/prompts.ts';
+import { nextCallMs } from './askBudget.ts';
 import { generateText, type Thinking } from './gemini.ts';
 
 // One user: one instance (it serves many requests at once). 2 per function hit the project's
@@ -56,26 +57,37 @@ export function modelError(err: unknown): HttpsError {
   return new HttpsError('unavailable', 'Model call failed');
 }
 
-/** One model call parsed by `parse`. A broken answer gets one more try. */
+/**
+ * One model call parsed by `parse`. A broken answer gets one more try while time is left.
+ * `timeoutMs` lets a slow call (a strong model writing a drill) use most of the budget.
+ */
 export async function ask<T>(
   prompt: string,
   schema: unknown,
   parse: (text: string) => T,
   fake: () => string,
-  opts: { model?: string; thinking?: Thinking | 'default'; temperature?: number } = {},
+  opts: { model?: string; thinking?: Thinking | 'default'; temperature?: number; timeoutMs?: number } = {},
 ): Promise<T> {
   if (fakeAi()) return parse(fake());
+  const model = opts.model || GEMINI_MODEL.value();
+  const started = Date.now();
   let lastErr: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
+    const timeoutMs = nextCallMs(attempt, Date.now() - started, opts.timeoutMs);
+    if (timeoutMs === null) break;
     let text: string;
+    const t0 = Date.now();
     try {
-      text = await generateText(GEMINI_API_KEY.value(), opts.model || GEMINI_MODEL.value(), prompt, {
+      text = await generateText(GEMINI_API_KEY.value(), model, prompt, {
         jsonSchema: schema,
         thinking: opts.thinking === 'default' ? 'low' : opts.thinking,
         temperature: opts.temperature ?? 0.7,
-        timeoutMs: 85_000,
+        timeoutMs,
       });
     } catch (err) {
+      // Without this line a timeout only shows as a bare 503 in the request log.
+      const msg = (err instanceof Error ? err.message : String(err)).split(GEMINI_API_KEY.value()).join('[key]').replace(/key=[^&\s"]+/gi, 'key=[key]');
+      logger.error('model call failed', { model, attempt, ms: Date.now() - t0, timeoutMs, error: msg.slice(0, 500) });
       throw modelError(err);
     }
     try {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { MAX_LINK, NODA_TALK, draftLink, presetLink } from '@/lib/noda-link';
+import { MAX_LINK, NODA_TALK, draftLink, presetLink, shortTitle } from '@/lib/noda-link';
 import { AUDIENCES } from '@/lib/explain-playbook';
 
 test('presetLink: one explain-* preset per audience, in the fragment', () => {
@@ -34,4 +34,14 @@ test('draftLink: long or multi-byte notes are cut to fit after encoding', () => 
     // Still valid to decode: no split surrogate pair.
     assert.doesNotThrow(() => decodeURIComponent(new URL(link).hash.split('draftNotes=')[1]));
   }
+});
+
+test('shortTitle: cuts at a space, never in a word', () => {
+  const t = 'TEST: Checkout payments were slow for 4 minutes, and they are working normally now.';
+  assert.equal(shortTitle(t), 'TEST: Checkout payments were slow for 4 minutes, and they are working normally');
+  assert.equal(shortTitle('Short title'), 'Short title');
+  assert.equal(shortTitle('x'.repeat(100)).length, 80);
+  // Emoji count as one character each.
+  assert.equal([...shortTitle('\u{1F600}'.repeat(30) + ' ' + 'word '.repeat(20))].length <= 80, true);
+  assert.equal(shortTitle('.'.repeat(100)).length, 80);
 });
