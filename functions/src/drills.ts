@@ -10,6 +10,7 @@ import { fakeAnswer, fakeFinish, fakeStart } from './drill/fake.ts';
 import { ANSWER_SCHEMA, FINISH_SCHEMA, START_SCHEMA, buildAnswerPrompt, buildFinishPrompt, buildStartPrompt, cleanAnswer, parseAnswer, parseFinish, parseStart, type DrillKey, type Round, type ScenarioSource } from './drill/prompts.ts';
 import { GEMINI_MODEL_START, GEMINI_THINKING_START, GEMINI_MODEL_FINISH, GEMINI_THINKING_FINISH, thinkingOf, DAY, OPTS, guard, ask, loadProfile } from './shared.ts';
 import { saveTerms } from './termFns.ts';
+import { runTrackedJob } from './aiJobs.ts';
 
 type StoredDrill = {
   type: DrillType;
@@ -141,12 +142,15 @@ export const drillStart = onCall(OPTS, async (req) => {
     // Only a skill the learner has; an unknown one is dropped, not an error.
     if ((await getFirestore().doc(`users/${uid}/skills/${skillId}`).get()).exists) skill = skillId;
   }
-  const id = await startDrill(uid, {
-    type,
-    level: level as DrillLevel,
-    topic: typeof topic === 'string' ? topic : undefined,
-    redoOf: redoOf as string | undefined,
-    skillId: skill,
+  const id = await runTrackedJob(uid, 'drillStart', { kind: 'drillStart', ttlMs: 190_000 }, async () => {
+    const newId = await startDrill(uid, {
+      type,
+      level: level as DrillLevel,
+      topic: typeof topic === 'string' ? topic : undefined,
+      redoOf: redoOf as string | undefined,
+      skillId: skill,
+    });
+    return { result: newId, targetId: newId };
   });
   return { id };
 });
@@ -172,18 +176,20 @@ export const drillAnswer = onCall(OPTS, async (req) => {
     return { done: true };
   }
 
-  const profile = await loadProfile(uid);
-  const res = await ask(
-    buildAnswerPrompt(profile, drill.type, drill.level, drill.brief, key, rounds),
-    ANSWER_SCHEMA,
-    parseAnswer,
-    () => fakeAnswer(rounds.length, drill.level),
-    { thinking: 'default' },
-  );
-  rounds[rounds.length - 1] = { ...rounds[rounds.length - 1], reveal: res.reveal };
-  rounds.push(res.round);
-  await writeIfSame(ref, { rounds }, updateTime);
-  return { done: false };
+  return runTrackedJob(uid, `drillAnswer_${ref.id}`, { kind: 'drillAnswer', ttlMs: 190_000, targetId: ref.id }, async () => {
+    const profile = await loadProfile(uid);
+    const res = await ask(
+      buildAnswerPrompt(profile, drill.type, drill.level, drill.brief, key, rounds),
+      ANSWER_SCHEMA,
+      parseAnswer,
+      () => fakeAnswer(rounds.length, drill.level),
+      { thinking: 'default' },
+    );
+    rounds[rounds.length - 1] = { ...rounds[rounds.length - 1], reveal: res.reveal };
+    rounds.push(res.round);
+    await writeIfSame(ref, { rounds }, updateTime);
+    return { result: { done: false } };
+  });
 });
 
 /** Scores the finished drill, writes the debrief and the mistakes. */
@@ -194,6 +200,7 @@ export const drillFinish = onCall(OPTS, async (req) => {
   const answered = drill.rounds.filter((r) => r.answer).length;
   if (answered < ROUNDS[drill.level]) throw new HttpsError('failed-precondition', 'Drill is not finished');
 
+  return runTrackedJob(uid, `drillFinish_${ref.id}`, { kind: 'drillFinish', ttlMs: 190_000, targetId: ref.id }, async () => {
   const profile = await loadProfile(uid);
   const res = await ask(
     buildFinishPrompt(profile, drill.type, drill.level, drill.brief, key, drill.rounds),
@@ -237,7 +244,8 @@ export const drillFinish = onCall(OPTS, async (req) => {
     }
     await batch.commit();
   }
-  return { ok: true };
+  return { result: { ok: true } };
+  });
 });
 
 // ------------------------------------------------------------------ terms (P2)

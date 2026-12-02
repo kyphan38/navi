@@ -8,6 +8,7 @@ import { useLearning } from '@/hooks/useLearning';
 import { addDays } from '@/lib/day';
 import { defaultMilestones } from '@/lib/forecast';
 import { aiError, tagSkills } from '@/lib/ai';
+import { useAiJob } from '@/lib/aiJobs';
 import { mondayOf } from '@/lib/plan';
 import {
   addMilestones,
@@ -37,7 +38,10 @@ export function useMapData() {
   const [skills, setSkills] = useState<SkillDoc[] | null>(null);
   const [milestones, setMilestones] = useState<MilestoneDoc[] | null>(null);
   const [days, setDays] = useState<DayDoc[] | null>(null);
-  const [tagging, setTagging] = useState(false);
+  const [localTagging, setTagging] = useState(false);
+  // One tag job per user on the server; /map and /career share it instead of starting twice.
+  const tagJob = useAiJob(uid, 'skillTag');
+  const tagging = localTagging || tagJob.pending;
   const [tagError, setTagError] = useState<string | null>(null);
   const tagTried = useRef(false);
   const seeded = useRef({ skills: false, milestones: false, courses: new Set<string>() });
@@ -78,13 +82,16 @@ export function useMapData() {
   // Tag once per visit when something is untagged and the skills exist.
   const needsTag = !!skills?.length && (courses.some((c) => !c.taggedAt) || (drills ?? []).some((d) => d.status === 'done' && d.tagged !== true));
   useEffect(() => {
-    if (!needsTag || tagTried.current) return;
+    if (!needsTag || tagTried.current || tagJob.pending) return;
     tagTried.current = true;
     setTagging(true);
     tagSkills()
-      .catch((err) => setTagError(aiError(err)))
+      .catch((err) => {
+        // already-exists: another page started the same job; its result lands in Firestore.
+        if (!String((err as { code?: string })?.code ?? '').endsWith('already-exists')) setTagError(aiError(err));
+      })
       .finally(() => setTagging(false));
-  }, [needsTag]);
+  }, [needsTag, tagJob.pending]);
 
   const views = useMemo<SkillView[] | null>(() => {
     if (!skills) return null;

@@ -11,6 +11,7 @@ import { CardStep, LessonStep, useLesson } from '@/components/basics/Steps';
 import { useBasics } from '@/hooks/useBasics';
 import { useNow } from '@/hooks/useNow';
 import { aiError, basicsNow } from '@/lib/ai';
+import { useAiJob } from '@/lib/aiJobs';
 import { CONCEPTS, DECKS, type ConceptInfo } from '@/lib/basics-catalog';
 import { explainPick, labPick, nextReviewIn, sessionSteps } from '@/lib/basics';
 import { parseDay } from '@/lib/day';
@@ -105,6 +106,7 @@ export default function BasicsView() {
   const now = useNow();
   const [extra, setExtra] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const nowJob = useAiJob(uid, day ? `basicsNow_${day}` : null);
   const [error, setError] = useState<string | null>(null);
   const spareLesson = useLesson(uid, dayDoc?.spare ?? 'none');
   const [pinned, setPinned] = useState<{ explain: string | null; lab: string | null }>({ explain: null, lab: null });
@@ -141,7 +143,7 @@ export default function BasicsView() {
       <LoopLine />
 
       <section className="mt-8">
-        {busy ? (
+        {busy || nowJob.pending ? (
           <Waiting word="writing today's basics" />
         ) : !dayDoc || steps.length === 0 ? (
           <div className="flex items-center gap-5">
@@ -173,7 +175,7 @@ export default function BasicsView() {
       {/* After today's session: once a week explain one concept, on weekends a lab. */}
       {!current && (explainId || labId) && (
         <section className="mt-12 space-y-10">
-          {explainId && <ExplainCard key={explainId} uid={uid} id={explainId} state={states.get(explainId)!} />}
+          {explainId && <ExplainCard key={explainId} uid={uid} id={explainId} />}
           {labId && <LabCard key={labId} uid={uid} id={labId} state={states.get(labId)!} />}
         </section>
       )}

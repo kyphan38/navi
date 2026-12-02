@@ -7,6 +7,7 @@ import PageHead from '@/components/PageHead';
 import Waiting from '@/components/Waiting';
 import { useLearning } from '@/hooks/useLearning';
 import { aiError, newsNow } from '@/lib/ai';
+import { useAiJob } from '@/lib/aiJobs';
 import { weekOf } from '@/lib/plan';
 import { PracticePostmortem } from '@/components/PracticeAsk';
 import { watchDigests, type DigestDoc } from '@/lib/repo';
@@ -106,6 +107,7 @@ export default function NewsView() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const newsJob = useAiJob(uid, today ? `newsNow_${weekOf(today)}` : null);
 
   const [saved, setSaved] = useState<SavedDoc[]>([]);
   useEffect(() => watchDigests(uid, setDigests), [uid]);
@@ -136,7 +138,7 @@ export default function NewsView() {
       <div className="mt-8">
         {current ? (
           <DigestBody d={current} save={save} />
-        ) : busy ? (
+        ) : busy || newsJob.pending ? (
           <Waiting word="searching" />
         ) : (
           <div className="flex items-center gap-5">

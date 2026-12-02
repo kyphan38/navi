@@ -8,6 +8,7 @@ import type { SkillView } from '@/hooks/useMapData';
 import { useNow } from '@/hooks/useNow';
 import { useTerms } from '@/hooks/useTerms';
 import { aiError, bragDoc } from '@/lib/ai';
+import { useAiJob, useOnJobDone } from '@/lib/aiJobs';
 import { bragFacts, quarterRange, recentQuarters } from '@/lib/brag';
 import { dayOf, parseDay } from '@/lib/day';
 import { watchDaysSince, type CourseDoc, type DayDoc, type DrillDoc, type MilestoneDoc } from '@/lib/repo';
@@ -31,6 +32,9 @@ export default function BragDoc(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // A doc written while the page was closed shows up when you come back.
+  const job = useAiJob<{ markdown: string }>(uid, quarter ? `bragDoc_${quarter}` : null);
+  useOnJobDone(job, (res) => setText((prev) => prev ?? res.markdown));
 
   // Study days of the chosen quarter (the Map itself keeps only 12 weeks).
   const since = quarter ? dayOf(quarterRange(quarter).from) : '';
@@ -86,7 +90,7 @@ export default function BragDoc(props: {
             {x.replace('-', ' ')}
           </button>
         ))}
-        {busy ? (
+        {busy || job.pending ? (
           <Waiting word="writing" />
         ) : (
           <button type="button" onClick={() => void write()} className="font-mono text-[12px] text-faint hover:text-ink">

@@ -2,7 +2,11 @@
 
 import { useState, type KeyboardEvent } from 'react';
 
+import { usePersistentState } from '@/lib/draftStorage';
 import type { Round } from '@/types/navi';
+
+type Draft = { picked: number | null; many: number[]; order: number[]; text: string };
+const EMPTY: Draft = { picked: null, many: [], order: [], text: '' };
 
 const PLACEHOLDER: Record<Round['kind'], string> = {
   choice: '',
@@ -17,11 +21,26 @@ const PLACEHOLDER: Record<Round['kind'], string> = {
  * The input for the current round. `choice` picks one option (or "other" with
  * free text), `order` ranks by tapping in order, the rest are free text.
  */
-export default function AnswerBox({ round, busy, onSend }: { round: Round; busy: boolean; onSend: (answer: string) => void }) {
-  const [picked, setPicked] = useState<number | null>(null); // -1 = other
-  const [many, setMany] = useState<number[]>([]); // multi: picked options, in option order
-  const [order, setOrder] = useState<number[]>([]);
-  const [text, setText] = useState('');
+export default function AnswerBox({
+  round,
+  busy,
+  onSend,
+  draftKey = null,
+}: {
+  round: Round;
+  busy: boolean;
+  onSend: (answer: string) => void;
+  draftKey?: string | null;
+}) {
+  // One draft per drill round: picks and text survive a reload or leaving the page.
+  const [draft, setDraft] = usePersistentState<Draft>(draftKey, EMPTY, {
+    empty: (d) => d.picked === null && !d.many.length && !d.order.length && !d.text.trim(),
+  });
+  const { picked, many, order, text } = draft; // picked -1 = other; many: multi picks in option order
+  const setPicked = (v: number | null) => setDraft((d) => ({ ...d, picked: v }));
+  const setMany = (f: number[] | ((prev: number[]) => number[])) => setDraft((d) => ({ ...d, many: typeof f === 'function' ? f(d.many) : f }));
+  const setOrder = (f: number[] | ((prev: number[]) => number[])) => setDraft((d) => ({ ...d, order: typeof f === 'function' ? f(d.order) : f }));
+  const setText = (v: string) => setDraft((d) => ({ ...d, text: v }));
   const [showHint, setShowHint] = useState(false);
 
   const answer = (() => {

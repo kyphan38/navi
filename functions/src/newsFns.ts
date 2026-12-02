@@ -13,6 +13,7 @@ import { fetchCommunity } from './community.ts';
 import { POSTMORTEM_SOURCES, sourceOf } from './sources.ts';
 import { buildDigestPrompt, buildPostmortemPrompt, checkLink, fakeDigest, fakePostmortems, keepWorking, parseDigest, parsePostmortems, weekIdAt } from './news.ts';
 import { GEMINI_API_KEY, DAILY_DEV_TOKEN, ALLOWED_USER_EMAIL, GEMINI_MODEL, OPTS, fakeAi, guard, modelError, loadProfile } from './shared.ts';
+import { runTrackedJob } from './aiJobs.ts';
 
 async function ground<T>(prompt: string, parse: (text: string) => T, fake: () => string): Promise<T> {
   if (fakeAi()) return parse(fake());
@@ -100,10 +101,16 @@ export const weeklyDigest = onSchedule(
 /** The same digest on demand (the News page button). At most once an hour. */
 export const newsNow = onCall({ ...OPTS, secrets: [GEMINI_API_KEY, DAILY_DEV_TOKEN], timeoutSeconds: 540 }, async (req) => {
   const uid = guard(req.auth);
-  const snap = await getFirestore().doc(`users/${uid}/digests/${weekIdAt(Date.now())}`).get();
+  const weekId = weekIdAt(Date.now());
+  const snap = await getFirestore().doc(`users/${uid}/digests/${weekId}`).get();
   const at = snap.get('createdAt');
   if (typeof at === 'number' && Date.now() - at < 3_600_000) return { id: snap.id };
-  return { id: await buildDigest(uid) };
+  return runTrackedJob(
+    uid,
+    `newsNow_${weekId}`,
+    { kind: 'newsNow', ttlMs: 560_000, targetId: weekId },
+    async () => ({ result: { id: await buildDigest(uid) } }),
+  );
 });
 
 /** Reads one month of the log and writes users/{uid}/months/{YYYY-MM}. Skips a month that already has one. */

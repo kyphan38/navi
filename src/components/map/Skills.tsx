@@ -124,12 +124,12 @@ export default function Skills({ skills, now }: { skills: SkillView[]; now: numb
   return (
     <div>
       {pillars.map((g) => (
-        <Fold key={g.area} title={g.area.toLowerCase()} meta={started(g.list)} strong>
+        <Fold keepMounted key={g.area} title={g.area.toLowerCase()} meta={started(g.list)} strong>
           <SkillRows list={g.list} areas={areas} now={now} />
         </Fold>
       ))}
       {rest.length > 0 && (
-        <Fold title={`other (${restAreas.join(', ').toLowerCase()})`} meta={started(rest)}>
+        <Fold keepMounted title={`other (${restAreas.join(', ').toLowerCase()})`} meta={started(rest)}>
           {restAreas.map((a) => (
             <div key={a} className="mb-2">
               <p className="mb-0.5 ml-1 font-mono text-[11px] text-faint">{a.toLowerCase()}</p>

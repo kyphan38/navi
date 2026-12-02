@@ -5,12 +5,13 @@ import { useEffect, useState } from 'react';
 import Prose from '@/components/Prose';
 import Waiting from '@/components/Waiting';
 import { aiError, basicsExplain, basicsLab } from '@/lib/ai';
+import { useAiJob, useOnJobDone } from '@/lib/aiJobs';
 import { CONCEPTS } from '@/lib/basics-catalog';
+import { naviDraftKey, usePersistentState } from '@/lib/draftStorage';
 import { addSkillEvidence } from '@/lib/repo';
 import { saveBasicState, watchBasicLab } from '@/lib/repo-basics';
 import type { BasicLab, BasicState } from '@/types/navi';
 
-const DAY = 86_400_000;
 const nameOf = (id: string) => CONCEPTS.find((c) => c.id === id)?.name ?? id;
 const button = 'rounded-md bg-ink px-3 py-1 text-[14px] text-bg active:scale-[0.97] disabled:opacity-30';
 const quiet = 'font-mono text-[12px] text-faint hover:text-ink';
@@ -18,25 +19,29 @@ const quiet = 'font-mono text-[12px] text-faint hover:text-ink';
 type Grade = { pass: boolean; good: string; missing: string[]; better: string };
 
 /** Weekly: explain one concept in your own words; AI says what is missing. A miss brings it back tomorrow. */
-export function ExplainCard({ uid, id, state }: { uid: string; id: string; state: BasicState }) {
-  const [text, setText] = useState('');
+export function ExplainCard({ uid, id }: { uid: string; id: string }) {
+  const [text, setText, clearText] = usePersistentState<string>(naviDraftKey(uid, `basicsExplain.${id}`), '', { empty: (v) => !v.trim() });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [grade, setGrade] = useState<Grade | null>(null);
+  const job = useAiJob<{ grade: Grade }>(uid, `basicsExplain_${id}`);
+  // The server saves explainedAt and the next review with the grade, so leaving early loses nothing.
+  useOnJobDone(job, (res) => setGrade(res.grade));
   const send = async () => {
     setBusy(true);
     setError(null);
     try {
       const { grade: g } = await basicsExplain({ conceptId: id, text: text.trim() });
       setGrade(g);
-      const now = Date.now();
-      saveBasicState(uid, id, { ...state, explainedAt: now, nextReviewAt: g.pass ? state.nextReviewAt : now + DAY, updatedAt: now });
+      clearText();
     } catch (err) {
       setError(aiError(err));
     } finally {
       setBusy(false);
     }
   };
+  const working = busy || job.pending;
+  const shownError = error ?? (working ? null : job.error);
   return (
     <div className="space-y-3 text-[15px]">
       <p className="font-mono text-[11px] text-faint">explain it back · weekly</p>
@@ -54,7 +59,7 @@ export function ExplainCard({ uid, id, state }: { uid: string; id: string; state
           )}
           <p className="text-muted">{grade.better}</p>
         </div>
-      ) : busy ? (
+      ) : working ? (
         <Waiting word="reading" />
       ) : (
         <>
@@ -70,7 +75,7 @@ export function ExplainCard({ uid, id, state }: { uid: string; id: string; state
             <button type="button" disabled={text.trim().split(/\s+/).length < 12} onClick={() => void send()} className={button}>
               send
             </button>
-            {error && <span className="text-[14px] text-muted">{error}</span>}
+            {shownError && <span className="text-[14px] text-muted">{shownError}</span>}
           </div>
         </>
       )}
@@ -82,6 +87,7 @@ export function ExplainCard({ uid, id, state }: { uid: string; id: string; state
 export function LabCard({ uid, id, state }: { uid: string; id: string; state: BasicState }) {
   const [lab, setLab] = useState<BasicLab | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const labJob = useAiJob(uid, `basicsLab_${id}`);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => watchBasicLab(uid, id, setLab), [uid, id]);
   const get = async () => {
@@ -109,7 +115,7 @@ export function LabCard({ uid, id, state }: { uid: string; id: string; state: Ba
       {lab === undefined ? (
         <Waiting />
       ) : lab === null ? (
-        busy ? (
+        busy || labJob.pending ? (
           <Waiting word="writing the lab" />
         ) : (
           <div className="flex items-baseline gap-4">

@@ -5,7 +5,9 @@ import { useState } from 'react';
 import { useUid } from '@/components/AuthGate';
 import Waiting from '@/components/Waiting';
 import type { SkillView } from '@/hooks/useMapData';
-import { aiError, storyDraft } from '@/lib/ai';
+import { aiError, storyDraft, type StoryDraft } from '@/lib/ai';
+import { useAiJob, useOnJobDone } from '@/lib/aiJobs';
+import { naviDraftKey, usePersistentState } from '@/lib/draftStorage';
 import { typeLabel } from '@/lib/drills';
 import type { DrillDoc } from '@/lib/repo';
 import { deleteStory, saveStory, type StoryDoc } from '@/lib/repo-career';
@@ -33,9 +35,11 @@ function drillText(d: DrillDoc): string {
     .slice(0, 8000);
 }
 
+type Editing = { id: string | null; createdAt: number | null; draft: Draft };
+
 function Form({ start, onDone }: { start: { id: string | null; createdAt: number | null; draft: Draft }; onDone: () => void }) {
   const uid = useUid();
-  const [d, setD] = useState<Draft>(start.draft);
+  const [d, setD, clearD] = usePersistentState<Draft>(naviDraftKey(uid, `story.${start.id ?? 'new'}`), start.draft);
   const ok = d.title.trim() && d.situation.trim() && d.action.trim();
   return (
     <div className="mt-3 space-y-3 border-l border-line-strong pl-4">
@@ -52,13 +56,21 @@ function Form({ start, onDone }: { start: { id: string | null; createdAt: number
           disabled={!ok}
           onClick={() => {
             saveStory(uid, start.id, { ...d, title: d.title.trim() }, start.createdAt);
+            clearD();
             onDone();
           }}
           className="rounded-md bg-ink px-3 py-1 text-[14px] text-bg active:scale-[0.97] disabled:opacity-30"
         >
           save
         </button>
-        <button type="button" onClick={onDone} className="font-mono text-[12px] text-faint hover:text-ink">
+        <button
+          type="button"
+          onClick={() => {
+            clearD();
+            onDone();
+          }}
+          className="font-mono text-[12px] text-faint hover:text-ink"
+        >
           cancel
         </button>
       </div>
@@ -69,8 +81,10 @@ function Form({ start, onDone }: { start: { id: string | null; createdAt: number
 /** STAR story bank (V2): write one yourself, or let the AI draft one from a drill or a "used at work" note. */
 export default function Stories({ stories, drills, skills }: { stories: StoryDoc[]; drills: DrillDoc[]; skills: SkillView[] }) {
   const uid = useUid();
-  const [editing, setEditing] = useState<{ id: string | null; createdAt: number | null; draft: Draft } | null>(null);
-  const [from, setFrom] = useState('');
+  // The open form and the picked source survive a reload; the AI draft is kept by the server job.
+  const [editing, setEditing] = usePersistentState<Editing | null>(naviDraftKey(uid, 'story.editing'), null, { empty: (v) => v === null });
+  const [from, setFrom] = usePersistentState<string>(naviDraftKey(uid, 'story.from'), '', { empty: (v) => !v, session: true });
+  const job = useAiJob<StoryDraft>(uid, 'storyDraft');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -78,20 +92,38 @@ export default function Stories({ stories, drills, skills }: { stories: StoryDoc
   const done = drills.filter((d) => d.status === 'done').slice(0, 20);
   const work = skills.flatMap((s) => s.all.filter((e) => e.kind === 'work').map((e) => ({ skill: s, e }))).slice(0, 20);
 
+  const editFrom = (s: StoryDraft, key: string): Editing | null => {
+    if (key.startsWith('d:')) {
+      const d = done.find((x) => x.id === key.slice(2));
+      return d ? { id: null, createdAt: null, draft: { ...s, skillIds: d.skillIds.slice(0, 10), source: 'drill', sourceId: d.id } } : null;
+    }
+    const w = work[Number(key.slice(2))];
+    return w ? { id: null, createdAt: null, draft: { ...s, skillIds: [w.skill.id], source: 'work', sourceId: `${w.skill.id}:${w.e.at}` } } : null;
+  };
+  // A draft written while the page was closed opens in the form.
+  useOnJobDone(job, (res) => {
+    if (editing || !from) return;
+    const next = editFrom(res, from);
+    if (next) {
+      setEditing(next);
+      setFrom('');
+      job.dismiss();
+    }
+  });
+
   const draftFrom = async () => {
     setBusy(true);
     setError(null);
     try {
-      if (from.startsWith('d:')) {
-        const d = done.find((x) => x.id === from.slice(2))!;
-        const s = await storyDraft({ kind: 'drill', source: drillText(d) });
-        setEditing({ id: null, createdAt: null, draft: { ...s, skillIds: d.skillIds.slice(0, 10), source: 'drill', sourceId: d.id } });
-      } else {
-        const w = work[Number(from.slice(2))];
-        const s = await storyDraft({ kind: 'work', source: `${w.skill.name}: ${w.e.note}` });
-        setEditing({ id: null, createdAt: null, draft: { ...s, skillIds: [w.skill.id], source: 'work', sourceId: `${w.skill.id}:${w.e.at}` } });
-      }
+      const source = from.startsWith('d:')
+        ? { kind: 'drill' as const, source: drillText(done.find((x) => x.id === from.slice(2))!) }
+        : (() => {
+            const w = work[Number(from.slice(2))];
+            return { kind: 'work' as const, source: `${w.skill.name}: ${w.e.note}` };
+          })();
+      setEditing(editFrom(await storyDraft(source), from));
       setFrom('');
+      job.dismiss();
     } catch (err) {
       setError(aiError(err));
     } finally {
@@ -138,7 +170,7 @@ export default function Stories({ stories, drills, skills }: { stories: StoryDoc
             write one
           </button>
           {(done.length > 0 || work.length > 0) &&
-            (busy ? (
+            (busy || job.pending ? (
               <Waiting word="drafting" />
             ) : (
               <span className="flex min-w-0 items-baseline gap-3">

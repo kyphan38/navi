@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { useUid } from '@/components/AuthGate';
 import Waiting from '@/components/Waiting';
 import { aiError, moduleExam, type ExamQuestion } from '@/lib/ai';
+import { hashString, useAiJob, useOnJobDone } from '@/lib/aiJobs';
+import { naviDraftKey, usePersistentState } from '@/lib/draftStorage';
 import { addMistake, type CourseDoc } from '@/lib/repo';
 import type { CourseModule } from '@/types/navi';
 
@@ -14,22 +16,30 @@ const sameSet = (a: number[], b: number[]) => a.length === b.length && a.every((
  * 5 exam-style questions for one module (V4). Answer all, then check: each
  * question shows the right answer and why; wrong ones join the review queue.
  */
+type Exam = { questions: ExamQuestion[] | null; picks: number[][]; checked: boolean };
+const EMPTY_EXAM: Exam = { questions: null, picks: [], checked: false };
+
 export default function ModulePractice({ course, module, onClose }: { course: CourseDoc; module: CourseModule; onClose: () => void }) {
   const uid = useUid();
-  const [questions, setQuestions] = useState<ExamQuestion[] | null>(null);
+  // Questions and picks stay for this tab, so closing the row or a reload keeps the exam.
+  const [exam, setExam] = usePersistentState<Exam>(naviDraftKey(uid, `exam.${course.id}.${module.id}`), EMPTY_EXAM, {
+    empty: (v) => v.questions === null,
+    session: true,
+  });
+  const { questions, picks, checked } = exam;
+  const setPicks = (f: (all: number[][]) => number[][]) => setExam((e) => ({ ...e, picks: f(e.picks) }));
+  const setChecked = (v: boolean) => setExam((e) => ({ ...e, checked: v }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [picks, setPicks] = useState<number[][]>([]);
-  const [checked, setChecked] = useState(false);
+  const job = useAiJob<{ questions: ExamQuestion[] }>(uid, `moduleExam_${hashString(`${course.title}|${module.section}|${module.title}`)}`);
+  useOnJobDone(job, (res) => setExam((e) => (e.questions ? e : { questions: res.questions, picks: res.questions.map(() => []), checked: false })));
 
   const load = async () => {
     setBusy(true);
     setError(null);
     try {
       const res = await moduleExam({ courseTitle: course.title, goal: course.goal, section: module.section, title: module.title, doneWhen: module.doneWhen });
-      setQuestions(res.questions);
-      setPicks(res.questions.map(() => []));
-      setChecked(false);
+      setExam({ questions: res.questions, picks: res.questions.map(() => []), checked: false });
     } catch (err) {
       setError(aiError(err));
     } finally {
@@ -62,7 +72,7 @@ export default function ModulePractice({ course, module, onClose }: { course: Co
   return (
     <div className="mb-4 mt-2 border-l border-line-strong pl-4 text-[15px]">
       {!questions ? (
-        busy ? (
+        busy || job.pending ? (
           <Waiting word="writing questions" />
         ) : (
           <div className="flex items-baseline gap-4">
@@ -138,7 +148,16 @@ export default function ModulePractice({ course, module, onClose }: { course: Co
                 check
               </button>
             )}
-            <button type="button" onClick={onClose} className="font-mono text-[12px] text-faint hover:text-ink">
+            <button
+              type="button"
+              onClick={() => {
+                // Closing a started exam ends it; the next open writes new questions.
+                setExam(EMPTY_EXAM);
+                job.dismiss();
+                onClose();
+              }}
+              className="font-mono text-[12px] text-faint hover:text-ink"
+            >
               close
             </button>
           </li>

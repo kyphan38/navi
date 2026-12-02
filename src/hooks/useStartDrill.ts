@@ -3,13 +3,18 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { useUid } from '@/components/AuthGate';
 import { aiError, startDrill } from '@/lib/ai';
+import { useAiJob } from '@/lib/aiJobs';
 import type { DrillLevel, DrillType } from '@/types/navi';
 
 /** Starts a drill on the server, then opens it. */
 export function useStartDrill() {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [localBusy, setBusy] = useState(false);
+  // One drill starts at a time on the server; after a reload the wait line stays while it runs.
+  const job = useAiJob(useUid(), 'drillStart');
+  const busy = localBusy || job.pending;
   const [error, setError] = useState<string | null>(null);
 
   const start = async (type: DrillType, level: DrillLevel, topic?: string, redoOf?: string, skillId?: string) => {

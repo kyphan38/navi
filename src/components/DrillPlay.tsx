@@ -10,6 +10,8 @@ import Debrief from '@/components/Debrief';
 import { DrillLog } from '@/components/DrillLog';
 import PageHead from '@/components/PageHead';
 import RoundTimer from '@/components/RoundTimer';
+import { useAiJob } from '@/lib/aiJobs';
+import { clearLocalDraft, naviDraftKey } from '@/lib/draftStorage';
 import Waiting from '@/components/Waiting';
 import { aiError, answerDrill, finishDrill } from '@/lib/ai';
 import { ROUNDS, typeLabel } from '@/lib/drills';
@@ -21,10 +23,16 @@ export default function DrillPlay() {
   const router = useRouter();
   const id = useSearchParams().get('id') ?? '';
   const [drill, setDrill] = useState<DrillDoc | null | undefined>(undefined);
-  const [busy, setBusy] = useState<'answer' | 'finish' | null>(null);
+  const [localBusy, setBusy] = useState<'answer' | 'finish' | null>(null);
+  const answerJob = useAiJob(uid, id ? `drillAnswer_${id}` : null);
+  const finishJob = useAiJob(uid, id ? `drillFinish_${id}` : null);
+  // A call still running on the server after a reload keeps the wait line and blocks a second send.
+  const busy = localBusy ?? (finishJob.pending ? 'finish' : answerJob.pending ? 'answer' : null);
   // The answer being sent, shown in the log until the server saves it.
   const [pending, setPending] = useState<{ round: number; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const roundKey = (drillId: string, round: number) => naviDraftKey(uid, `drill.${drillId}.${round}`);
 
   useEffect(() => (id ? watchDrill(uid, id, setDrill) : undefined), [uid, id]);
 
@@ -66,6 +74,7 @@ export default function DrillPlay() {
     setError(null);
     try {
       const { done } = await answerDrill({ drillId: drill.id, answer });
+      clearLocalDraft(roundKey(drill.id, drill.rounds.length));
       if (done) {
         await finish();
         return;
@@ -127,10 +136,10 @@ export default function DrillPlay() {
                 <div key={drill.rounds.length}>
                   {drill.level === 'hard' && (
                     <div className="mb-2">
-                      <RoundTimer />
+                      <RoundTimer storageKey={roundKey(drill.id, drill.rounds.length) + '.timer'} />
                     </div>
                   )}
-                  <AnswerBox round={current} busy={busy !== null} onSend={(a) => void send(a)} />
+                  <AnswerBox round={current} busy={busy !== null} onSend={(a) => void send(a)} draftKey={roundKey(drill.id, drill.rounds.length)} />
                 </div>
               ) : null}
               {error && (

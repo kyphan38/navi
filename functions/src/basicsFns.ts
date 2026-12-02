@@ -13,6 +13,7 @@ import { CONCEPTS, conceptOf, isConceptId } from './basics/catalog.ts';
 import { MAX_REVIEWS, deckStuck, levelFor, linkedConcept, nextKind, pickSession, vnDay, type StateLite } from './basics/pick.ts';
 import { LESSON_SCHEMA, QUESTION_SCHEMA, buildLessonPrompt, buildQuestionPrompt, fakeLesson, fakeQuestion, parseLesson, parseQuestion } from './basics/prompts.ts';
 import { ALLOWED_USER_EMAIL, GEMINI_API_KEY, GEMINI_MODEL_START, GEMINI_THINKING_START, OPTS, ask, guard, loadProfile, thinkingOf } from './shared.ts';
+import { runTrackedJob } from './aiJobs.ts';
 
 /** Lessons and questions are foundations: the strong model, low temperature. Nobody waits for them. */
 const strong = () => ({ model: GEMINI_MODEL_START.value(), thinking: thinkingOf(GEMINI_THINKING_START.value()), temperature: 0.4 });
@@ -124,10 +125,13 @@ export const basicsDaily = onSchedule(
 export const basicsNow = onCall({ ...OPTS, timeoutSeconds: 300 }, async (req) => {
   const uid = guard(req.auth);
   const now = Date.now();
-  const snap = await getFirestore().doc(`users/${uid}/basicDays/${vnDay(now)}`).get();
+  const day = vnDay(now);
+  const snap = await getFirestore().doc(`users/${uid}/basicDays/${day}`).get();
   const at = snap.get('createdAt');
   if (typeof at === 'number' && now - at < 60_000) return { day: snap.id };
-  return { day: await prepareDay(uid, now) };
+  return runTrackedJob(uid, `basicsNow_${day}`, { kind: 'basicsNow', ttlMs: 310_000, targetId: day }, async () => ({
+    result: { day: await prepareDay(uid, now) },
+  }));
 });
 
 /** "looks wrong" on a lesson: write it again with the learner's note, at most 3 times. */
@@ -138,7 +142,9 @@ export const basicsRewrite = onCall({ ...OPTS, timeoutSeconds: 300 }, async (req
   const snap = await getFirestore().doc(`users/${uid}/basicLessons/${conceptId}`).get();
   const version = typeof snap.get('version') === 'number' ? (snap.get('version') as number) : 0;
   if (version > MAX_REWRITES) throw new HttpsError('resource-exhausted', 'Rewritten 3 times already');
-  const [states, profile] = await Promise.all([loadStates(uid), loadProfile(uid)]);
-  await writeLesson(uid, conceptId, states, profile.role, version + 1, typeof note === 'string' ? note.trim().slice(0, 300) : '');
-  return { version: version + 1 };
+  return runTrackedJob(uid, `basicsRewrite_${conceptId}`, { kind: 'basicsRewrite', ttlMs: 310_000, targetId: conceptId }, async () => {
+    const [states, profile] = await Promise.all([loadStates(uid), loadProfile(uid)]);
+    await writeLesson(uid, conceptId, states, profile.role, version + 1, typeof note === 'string' ? note.trim().slice(0, 300) : '');
+    return { result: { version: version + 1 } };
+  });
 });

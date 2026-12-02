@@ -53,13 +53,13 @@ export default function CareerView() {
 
       <section className="mt-10">
         <SectionTitle>for 1:1s and interviews</SectionTitle>
-        <Fold title="Stories" meta={stories.length}>
+        <Fold keepMounted title="Stories" meta={stories.length}>
           <Stories stories={stories} drills={drills ?? []} skills={skills} />
         </Fold>
-        <Fold title="1:1 prep">
+        <Fold keepMounted title="1:1 prep">
           <OneOnOnePrep courses={learning.courses} stories={stories} days={days} skills={skills} drills={drills ?? []} milestones={milestones} />
         </Fold>
-        <Fold title="Brag doc">
+        <Fold keepMounted title="Brag doc">
           <BragDoc courses={learning.courses} skills={skills} drills={drills ?? []} milestones={milestones} stories={stories} />
         </Fold>
       </section>

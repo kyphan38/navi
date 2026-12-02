@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { useUid } from '@/components/AuthGate';
 import Waiting from '@/components/Waiting';
 import { aiError, splitCourse, type SplitModule } from '@/lib/ai';
+import { hashString, useAiJob, useOnJobDone } from '@/lib/aiJobs';
+import { naviDraftKey, usePersistentState } from '@/lib/draftStorage';
 import { hm } from '@/lib/plan';
 import { addCourse } from '@/lib/repo';
 import type { CourseModule } from '@/types/navi';
@@ -24,13 +26,21 @@ function parseDeadline(v: string): number | null {
  */
 export default function CourseAdd() {
   const uid = useUid();
-  const [title, setTitle] = useState('');
-  const [goal, setGoal] = useState('');
-  const [deadline, setDeadline] = useState('');
-  const [toc, setToc] = useState('');
-  const [modules, setModules] = useState<SplitModule[] | null>(null);
+  const key = (name: string) => naviDraftKey(uid, `courseAdd.${name}`);
+  const notEmpty = { empty: (v: string) => !v.trim() };
+  const [title, setTitle, clearTitle] = usePersistentState<string>(key('title'), '', notEmpty);
+  const [goal, setGoal, clearGoal] = usePersistentState<string>(key('goal'), '', notEmpty);
+  const [deadline, setDeadline, clearDeadline] = usePersistentState<string>(key('deadline'), '', notEmpty);
+  const [toc, setToc, clearToc] = usePersistentState<string>(key('toc'), '', notEmpty);
+  const [modules, setModules, clearModules] = usePersistentState<SplitModule[] | null>(key('modules'), null, { empty: (v) => v === null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const job = useAiJob<{ modules: SplitModule[] }>(uid, 'courseSplit');
+
+  // A split that finished while the page was closed fills in step 2, if it matches the pasted text.
+  useOnJobDone(job, (res) => {
+    if (modules === null && job.job?.inputHash === hashString(toc.normalize('NFC'))) setModules(res.modules);
+  });
 
   const split = async () => {
     setBusy(true);
@@ -48,7 +58,11 @@ export default function CourseAdd() {
     if (!modules?.length || !title.trim()) return;
     const list: CourseModule[] = modules.map((m, i) => ({ id: `m${i + 1}`, ...m, skillIds: [], doneAt: null }));
     addCourse(uid, { title: title.trim(), goal: goal.trim(), deadline: parseDeadline(deadline), modules: list, status: 'active' });
+    for (const clear of [clearTitle, clearGoal, clearDeadline, clearToc, clearModules]) clear();
+    job.dismiss();
   };
+  const working = busy || job.pending;
+  const shownError = error ?? (working ? null : job.error);
 
   const total = (modules ?? []).reduce((s, m) => s + m.minutes, 0);
   const sections = [...new Set((modules ?? []).map((m) => m.section))];
@@ -74,7 +88,7 @@ export default function CourseAdd() {
             className="w-full resize-y rounded-md border border-line bg-surface px-3 py-2 font-mono text-[13px] leading-relaxed text-ink placeholder:font-sans placeholder:text-[15px] placeholder:text-faint focus:border-line-strong"
           />
           <div className="flex items-center gap-5">
-            {busy ? (
+            {working ? (
               <Waiting word="reading" />
             ) : (
               <button
@@ -86,7 +100,7 @@ export default function CourseAdd() {
                 split
               </button>
             )}
-            {error && <span className="text-[14px] text-muted">{error}</span>}
+            {shownError && <span className="text-[14px] text-muted">{shownError}</span>}
           </div>
         </>
       ) : (

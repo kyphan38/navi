@@ -26,6 +26,7 @@ export function aiError(err: unknown): string {
   if (code.endsWith('permission-denied')) return 'This account is not allowed.';
   if (code.endsWith('aborted')) return 'The drill changed. Reload the page.';
   if (code.endsWith('deadline-exceeded')) return 'AI took too long. Try again.';
+  if (code.endsWith('already-exists')) return 'Still working on it.';
   // The server's own words say what to fix (internal data, a step to do first).
   if (code.endsWith('invalid-argument') || code.endsWith('failed-precondition')) {
     const m = (err as { message?: string })?.message;
@@ -44,7 +45,7 @@ export const tagSkills = (data: Record<string, never> = {}) =>
 
 export type Turn = { question: string; answer?: string };
 export type Grade = { pass: boolean; feedback: string; gaps: string[] };
-export const explainBack = call<{ skillId: string; turns: Turn[] }, { question?: string; grade?: Grade }>('explainBack');
+export const explainBack = call<{ skillId: string; turns: Turn[] }, { question?: string; grade?: Grade; turnCount: number }>('explainBack');
 
 // The digest searches the web and opens every link: allow up to 9 minutes.
 export const newsNow = (data: Record<string, never> = {}) =>

@@ -2,52 +2,75 @@
 
 import { useState } from 'react';
 
+import { useUid } from '@/components/AuthGate';
 import Waiting from '@/components/Waiting';
 import { aiError, explainBack, type Grade, type Turn } from '@/lib/ai';
+import { useAiJob, useOnJobDone } from '@/lib/aiJobs';
+import { naviDraftKey, usePersistentState } from '@/lib/draftStorage';
+
+type Saved = { turns: Turn[]; grade: Grade | null };
+type JobResult = { question?: string; grade?: Grade; turnCount: number };
 
 /**
  * "Explain it back" (level 4): the AI plays a junior and asks 3 questions,
  * then grades. A pass is saved by the server as evidence.
  */
 export default function ExplainBack({ skillId, skillName }: { skillId: string; skillName: string }) {
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [answer, setAnswer] = useState('');
-  const [grade, setGrade] = useState<Grade | null>(null);
+  const uid = useUid();
+  // Turns and the answer survive closing the fold, another skill row or a reload.
+  const [saved, setSaved] = usePersistentState<Saved>(naviDraftKey(uid, `explainBack.${skillId}`), { turns: [], grade: null }, {
+    empty: (v) => !v.turns.length && !v.grade,
+  });
+  const [answer, setAnswer, clearAnswer] = usePersistentState<string>(naviDraftKey(uid, `explainBack.${skillId}.answer`), '', { empty: (v) => !v.trim() });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const job = useAiJob<JobResult>(uid, `explainBack_${skillId}`);
+  const { turns, grade } = saved;
+
+  // Idempotent: a result counts only while it answers the turns we have now.
+  const apply = (res: JobResult) =>
+    setSaved((prev) => {
+      if (prev.grade || res.turnCount !== prev.turns.length) return prev;
+      if (prev.turns.some((t) => !t.answer)) return prev;
+      if (res.grade) return { ...prev, grade: res.grade };
+      if (res.question) return { ...prev, turns: [...prev.turns, { question: res.question }] };
+      return prev;
+    });
+  useOnJobDone(job, apply);
 
   const step = async (next: Turn[]) => {
     setBusy(true);
     setError(null);
+    setSaved({ turns: next, grade: null });
     try {
-      const res = await explainBack({ skillId, turns: next });
-      if (res.grade) setGrade(res.grade);
-      else if (res.question) setTurns([...next, { question: res.question }]);
-      setAnswer('');
+      apply(await explainBack({ skillId, turns: next }));
+      clearAnswer();
     } catch (err) {
       setError(aiError(err));
     } finally {
       setBusy(false);
     }
   };
+  const working = busy || job.pending;
+  const shownError = error ?? (working ? null : job.error);
 
   const current = turns[turns.length - 1];
   const send = () => {
-    if (!answer.trim() || !current || busy) return;
+    if (!answer.trim() || !current || working) return;
     void step([...turns.slice(0, -1), { ...current, answer: answer.trim() }]);
   };
 
   if (!turns.length && !grade) {
     return (
       <div className="text-[14px]">
-        {busy ? (
+        {working ? (
           <Waiting />
         ) : (
           <button type="button" onClick={() => void step([])} className="font-mono text-[12px] text-faint hover:text-ink">
-            {error ? 'try again' : `teach "${skillName}" to a junior`}
+            {shownError ? 'try again' : `teach "${skillName}" to a junior`}
           </button>
         )}
-        {error && <p className="mt-1 text-muted">{error}</p>}
+        {shownError && <p className="mt-1 text-muted">{shownError}</p>}
       </div>
     );
   }
@@ -73,9 +96,17 @@ export default function ExplainBack({ skillId, skillName }: { skillId: string; s
               - {g}
             </p>
           ))}
+          <button type="button" onClick={() => setSaved({ turns: [], grade: null })} className="mt-1 font-mono text-[12px] text-faint hover:text-ink">
+            again
+          </button>
         </div>
-      ) : busy ? (
+      ) : working ? (
         <Waiting word={turns.every((t) => t.answer) || turns.length >= 3 ? 'grading' : 'thinking'} />
+      ) : current?.answer ? (
+        // The last answer was sent but no reply came back (closed tab, error).
+        <button type="button" onClick={() => void step(turns)} className="font-mono text-[12px] text-faint hover:text-ink">
+          try again
+        </button>
       ) : (
         current &&
         !current.answer && (
@@ -100,7 +131,7 @@ export default function ExplainBack({ skillId, skillName }: { skillId: string; s
           </div>
         )
       )}
-      {error && <p className="text-[14px] text-muted">{error}</p>}
+      {shownError && <p className="text-[14px] text-muted">{shownError}</p>}
     </div>
   );
 }

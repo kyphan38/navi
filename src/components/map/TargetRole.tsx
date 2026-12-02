@@ -6,6 +6,7 @@ import { useUid } from '@/components/AuthGate';
 import Waiting from '@/components/Waiting';
 import type { SkillView } from '@/hooks/useMapData';
 import { aiError, roleNeeds } from '@/lib/ai';
+import { useAiJob, useOnJobDone } from '@/lib/aiJobs';
 import { deleteRole, saveRole } from '@/lib/repo-career';
 import { learnNext, roleGaps, roleReadiness } from '@/lib/role';
 import type { SkillLevel, TargetRole as Role } from '@/types/navi';
@@ -68,6 +69,11 @@ export default function TargetRole({ role, skills }: { role: Role | null; skills
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ title: string; needs: Role['needs']; createdAt: number | null } | null>(null);
+  // Needs found while the page was closed open the editor; saving or cancel removes the job.
+  const job = useAiJob<{ needs: { skillId: string; level: number }[]; role: string }>(uid, 'roleNeeds');
+  useOnJobDone(job, (res) =>
+    setDraft((prev) => prev ?? { title: res.role, needs: res.needs.map((n) => ({ skillId: n.skillId, level: n.level as SkillLevel })), createdAt: null }),
+  );
 
   const find = async () => {
     setBusy(true);
@@ -90,7 +96,11 @@ export default function TargetRole({ role, skills }: { role: Role | null; skills
       {draft ? (
         <>
           <p className="text-ink">{draft.title}</p>
-          <NeedsEditor title={draft.title} needs={draft.needs} skills={skills} createdAt={draft.createdAt} onDone={() => setDraft(null)} />
+          <NeedsEditor title={draft.title} needs={draft.needs} skills={skills} createdAt={draft.createdAt} onDone={() => {
+              setDraft(null);
+              job.dismiss();
+            }}
+          />
         </>
       ) : role ? (
         <>
@@ -124,7 +134,7 @@ export default function TargetRole({ role, skills }: { role: Role | null; skills
             </button>
           </p>
         </>
-      ) : busy ? (
+      ) : busy || job.pending ? (
         <Waiting word="reading the role" />
       ) : (
         <form

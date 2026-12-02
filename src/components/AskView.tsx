@@ -7,6 +7,8 @@ import PageHead from '@/components/PageHead';
 import PracticeAsk from '@/components/PracticeAsk';
 import Waiting from '@/components/Waiting';
 import { aiError, askSenior } from '@/lib/ai';
+import { hashString, useAiJob, useOnJobDone } from '@/lib/aiJobs';
+import { naviDraftKey, usePersistentState } from '@/lib/draftStorage';
 import { findInternalData } from '@/lib/internal-data';
 import { deleteAsk, watchAsks, type AskDoc } from '@/lib/repo';
 
@@ -82,22 +84,29 @@ function Answer({ a }: { a: AskDoc['answer'] }) {
 export default function AskView() {
   const uid = useUid();
   const [asks, setAsks] = useState<AskDoc[] | null>(null);
-  const [text, setText] = useState('');
+  const [text, setText, clearText] = usePersistentState<string>(naviDraftKey(uid, 'ask'), '', { empty: (v) => !v.trim() });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const job = useAiJob<{ id: string }>(uid, 'askSenior');
+  // An answer that arrived while the page was closed opens by itself; the server already saved it.
+  useOnJobDone(job, (res) => {
+    setOpen(res.id);
+    if (job.job?.inputHash === hashString(text.normalize('NFC').trim())) clearText();
+  });
+  const working = busy || job.pending;
 
   useEffect(() => watchAsks(uid, setAsks), [uid]);
 
   const found = findInternalData(text);
   const send = async () => {
-    if (busy || text.trim().length < 10 || found.length) return;
+    if (working || text.trim().length < 10 || found.length) return;
     setBusy(true);
     setError(null);
     try {
       const { id } = await askSenior({ question: text.trim() });
       setOpen(id);
-      setText('');
+      clearText();
     } catch (err) {
       // The server's own message says which internal data to remove.
       const msg = (err as { message?: string })?.message ?? '';
@@ -129,7 +138,7 @@ export default function AskView() {
         />
         {found.length > 0 && <p className="text-[14px] text-ink">Remove first: {found.join(', ')}.</p>}
         <div className="flex items-center gap-5">
-          {busy ? (
+          {working ? (
             <Waiting />
           ) : (
             <button

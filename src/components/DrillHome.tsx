@@ -216,7 +216,7 @@ export default function DrillHome() {
       {(toFix.length > 0 || history.length > 0) && (
         <section className="mt-10">
           {toFix.length > 0 && (
-            <Fold title="to fix" meta={due ? `${due} due` : toFix.length}>
+            <Fold keepMounted title="to fix" meta={due ? `${due} due` : toFix.length}>
               {due > 0 && (
                 <Link href="/review/" className="mb-2 inline-block font-mono text-[12px] text-ink">
                   review {due}
@@ -238,7 +238,7 @@ export default function DrillHome() {
             </Fold>
           )}
           {history.length > 0 && (
-            <Fold title="history" meta={history.length}>
+            <Fold keepMounted title="history" meta={history.length}>
               <ul>
                 {history.map((d) => (
                   <li key={d.id}>

@@ -6,6 +6,8 @@ import { useUid } from '@/components/AuthGate';
 import PageHead from '@/components/PageHead';
 import Waiting from '@/components/Waiting';
 import { aiError, interviewAnswer, interviewFinish, interviewStart } from '@/lib/ai';
+import { useAiJob } from '@/lib/aiJobs';
+import { naviDraftKey, usePersistentState } from '@/lib/draftStorage';
 import { findInternalData } from '@/lib/internal-data';
 import { deleteInterview, watchInterviews, type InterviewDoc } from '@/lib/repo-career';
 import type { InterviewKind } from '@/types/navi';
@@ -88,10 +90,20 @@ function Transcript({ iv, withFeedback }: { iv: InterviewDoc; withFeedback: bool
 export default function InterviewView() {
   const uid = useUid();
   const [items, setItems] = useState<InterviewDoc[] | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [localBusy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [answer, setAnswer] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const activeId = items?.find((i) => i.status === 'active')?.id ?? null;
+  // The answer being typed survives a reload; one draft per interview.
+  const [answer, setAnswer, clearAnswer] = usePersistentState<string>(activeId ? naviDraftKey(uid, `interview.${activeId}`) : null, '', {
+    empty: (v) => !v.trim(),
+  });
+  const startJob = useAiJob(uid, 'interviewStart');
+  const answerJob = useAiJob(uid, activeId ? `interviewAnswer_${activeId}` : null);
+  const finishJob = useAiJob(uid, activeId ? `interviewFinish_${activeId}` : null);
+  // A call still running on the server (page was closed or reloaded) keeps the wait line.
+  const busy =
+    localBusy ?? (startJob.pending ? 'preparing' : answerJob.pending ? 'thinking' : finishJob.pending ? 'scoring' : null);
 
   useEffect(() => watchInterviews(uid, setItems), [uid]);
   if (!items) return <main className="column" />;
@@ -119,7 +131,7 @@ export default function InterviewView() {
     active &&
     run('thinking', async () => {
       const { over } = await interviewAnswer({ id: active.id, answer: answer.trim() });
-      setAnswer('');
+      clearAnswer();
       if (over) await interviewFinish({ id: active.id });
     });
 
