@@ -3,6 +3,7 @@
 import { httpsCallable } from 'firebase/functions';
 
 import { getFunctionsClient } from '@/lib/firebase-client';
+import type { ExplainAudience, ExplainChannel, ExplainRewriteResult } from '@/types/explain';
 import type { DrillLevel, DrillType } from '@/types/navi';
 
 // Above the functions' 180 s limit is pointless; a strong model can take ~50 s.
@@ -51,6 +52,7 @@ export const explainBack = call<{ skillId: string; turns: Turn[] }, { question?:
 export const newsNow = (data: Record<string, never> = {}) =>
   httpsCallable<Record<string, never>, { id: string }>(getFunctionsClient(), 'newsNow', { timeout: 540_000 })(data).then((r) => r.data);
 export const askSenior = call<{ question: string }, { id: string }>('askSenior');
+export const explainRewrite = call<{ draft: string; audience: ExplainAudience; channel: ExplainChannel }, { id: string } & ExplainRewriteResult>('explainRewrite');
 
 // --- career tools ---
 export const drillFromAsk = call<{ askId: string }, { id: string }>('drillFromAsk');

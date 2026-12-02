@@ -129,6 +129,7 @@ Công cụ dùng thật trong ngày: dán bản nháp tin nhắn Slack, email, m
    - **What they will ask (`audienceWorries`):** 2-3 câu hỏi người nghe sẽ nghĩ ngay trong đầu sau khi đọc.
    - **Missing facts (`missing`):** điểm quan trọng bị thiếu (safety statement, giờ cập nhật tiếp theo, hoặc hứa ETA không chắc).
    - Cuối kết quả có 2 nút chữ nhỏ: `copy for meeting` (luôn chạy được kể cả trên iOS PWA) và `speak in noda ›` (chuyển bản viết lại đã làm sạch sang `noda`).
+   - (2026-12-02) P2 chỉ làm `copy for meeting`. Nút `speak in noda ›` thêm ở P4, cùng lúc `noda` biết đọc fragment `#draftTitle=&draftNotes=`; thêm sớm thì link mở ra mà `noda` chưa xử lý.
 7. **Lịch sử rewrite (`users/{uid}/explainRewrites/{id}`):**
    - Lưu tối đa **20 bản gần nhất** (server tự xóa bản cũ nhất khi vượt quá 20 ngay sau mỗi lần ghi, chỉ lưu khi đã qua `findInternalData`).
    - Chỉ lưu phần kết quả (`oneLineLead`, `rewrite`, `jargonLeaks`, `audienceWorries`, `missing`, `audience`, `channel`, `createdAt`), **không** lưu bản nháp thô (`draft`) (chốt A, 2026-12-02).

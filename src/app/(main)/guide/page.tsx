@@ -135,6 +135,10 @@ const BLOCKS: Block[] = [
       '+ add yours saves your own analogy. It is checked first for internal data like IPs, hosts, account ids and emails, and it is never sent to AI.',
       '5-second check: tick the 5 points before you send or join a call. Nothing is saved.',
       'copy (on hover, always shown on a phone) copies a template or a line.',
+      'rewrite: pick who reads it and the channel (slack, email, call script, cr risk), paste your draft, then check draft. AI gives a first line, a plain rewrite, the jargon that leaked with a swap, what they will ask, and what is missing.',
+      'The draft is checked for internal data while you type and again on the server: IPs, hosts, account ids, card numbers, long account numbers, phone numbers and emails. Remove them first.',
+      'The draft stays in this tab until you close it. Only the result is saved, never the draft. recent keeps your last 20.',
+      'copy for meeting copies the first line and the rewrite, ready to paste anywhere.',
     ],
   },
   {

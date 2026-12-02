@@ -47,15 +47,19 @@ export type PersonalAnalogy = {
   updatedAt: number;
 };
 
-/** users/{uid}/explainRewrites/{id}, written by Functions only (P2). The raw draft is never stored. */
-export type ExplainRewriteDoc = {
-  id: string;
-  audience: ExplainAudience;
-  channel: ExplainChannel;
+/** Same shape as functions/src/explain.ts ExplainRewriteResult. */
+export type ExplainRewriteResult = {
   oneLineLead: string;
   rewrite: string;
   jargonLeaks: { term: string; why: string; swap: string }[];
   audienceWorries: string[];
   missing: string[];
+};
+
+/** users/{uid}/explainRewrites/{id}, written by Functions only (P2). The raw draft is never stored. */
+export type ExplainRewriteDoc = ExplainRewriteResult & {
+  id: string;
+  audience: ExplainAudience;
+  channel: ExplainChannel;
   createdAt: number;
 };

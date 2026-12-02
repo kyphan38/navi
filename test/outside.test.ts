@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { checkLink, extractJson, keepWorking, parseDigest, parsePostmortems, weekIdAt, fakeDigest, fakePostmortems, type NewsItem } from '../functions/src/news.ts';
-import { buildSeniorPrompt, fakeSenior, findInternalData as serverFind, parseSenior } from '../functions/src/senior.ts';
+import { findInternalData as serverFind } from '../functions/src/internalData.ts';
+import { buildSeniorPrompt, fakeSenior, parseSenior } from '../functions/src/senior.ts';
 import { PLAIN_ENGLISH } from '../functions/src/style.ts';
 import { findInternalData } from '@/lib/internal-data';
 import { oneOnOne } from '@/lib/one-on-one';
 import { weekOf } from '@/lib/plan';
 import { parseDay } from '@/lib/day';
+
+import { INTERNAL_DATA_CASES } from './internal-data-fixture.ts';
 
 test('findInternalData catches IPs, ARNs, account ids, keys, hosts and emails', () => {
   assert.deepEqual(findInternalData('Our deploy is slow and reviews take long.'), []);
@@ -22,9 +25,10 @@ test('findInternalData catches IPs, ARNs, account ids, keys, hosts and emails', 
   assert.deepEqual(findInternalData('upgrade from 2.13.9 to 2.14.0, 500 errors'), []);
 });
 
-test('client and server internal-data checks agree', () => {
-  for (const t of ['10.0.0.1', 'arn:aws:s3:::bucket', 'arn:aws:iam::123456789012:root', 'x.corp', 'a@b.co', 'nothing here', '1234567890123']) {
-    assert.deepEqual(findInternalData(t), serverFind(t), t);
+test('client and server internal-data checks agree on every fixture case', () => {
+  for (const [t, want] of INTERNAL_DATA_CASES) {
+    assert.deepEqual(findInternalData(t), want, `client: ${t}`);
+    assert.deepEqual(serverFind(t), want, `server: ${t}`);
   }
 });
 

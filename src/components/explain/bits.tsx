@@ -25,8 +25,8 @@ export function WordPick<T extends string>({ label, items, value, onPick }: { la
   );
 }
 
-/** Small copy word. Hidden until hover on pointer screens, always shown faint on touch. */
-export function CopyWord({ text, label = 'copy' }: { text: string; label?: string }) {
+/** Small copy word. Hidden until hover on pointer screens (unless `always`), always shown faint on touch. */
+export function CopyWord({ text, label = 'copy', always = false }: { text: string; label?: string; always?: boolean }) {
   const [done, setDone] = useState(false);
   const copy = async () => {
     try {
@@ -41,7 +41,9 @@ export function CopyWord({ text, label = 'copy' }: { text: string; label?: strin
     <button
       type="button"
       onClick={copy}
-      className="shrink-0 font-mono text-[12px] text-faint opacity-0 transition-opacity hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 active:text-ink [@media(hover:none)]:opacity-100"
+      className={`shrink-0 font-mono text-[12px] text-faint transition-[color,opacity] hover:text-ink active:text-ink ${
+        always ? '' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100'
+      }`}
     >
       {done ? 'copied' : label}
     </button>

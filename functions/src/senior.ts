@@ -2,22 +2,6 @@
 
 import { PLAIN_ENGLISH } from './style.ts';
 
-/**
- * Signs of real company data in a question. The learner works at a bank:
- * internal names and numbers must never leave their machine. Returns what was found.
- */
-export function findInternalData(text: string): string[] {
-  const found: string[] = [];
-  if (/\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(text)) found.push('an IP address');
-  if (/arn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:\d{12}:/i.test(text)) found.push('an ARN with an account id');
-  else if (/(?<![\d.])\d{12}(?![\d.])/.test(text)) found.push('a 12-digit account id');
-  if (/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/.test(text)) found.push('an access key');
-  if (/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|local|corp|lan|intra)\b/i.test(text)) found.push('an internal host name');
-  if (/\bip-\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3}\b/i.test(text)) found.push('a server host name');
-  if (/\b[\w.+-]+@[\w-]+\.[\w.-]+\b/.test(text)) found.push('an email address');
-  return found;
-}
-
 export type SeniorAnswer = {
   restate: string;
   questions: string[];
