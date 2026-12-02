@@ -32,5 +32,7 @@
     "**/*.mts"
   ],
   // functions/ (P1) has its own package.json and node_modules.
-  "exclude": ["node_modules", "functions"]
+  // aiJobs.test.ts imports firebase-admin through functions/, which the Vercel build does not install;
+  // functions/ typechecks aiJobs.ts itself.
+  "exclude": ["node_modules", "functions", "test/aiJobs.test.ts"]
 }
