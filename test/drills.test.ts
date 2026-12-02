@@ -130,7 +130,8 @@ test('typeForDay: Sunday is incident, about half the days are tech, all types sh
     if (DRILL_TYPES.find((d) => d.type === t)?.group === 'tech') tech++;
     if (parseDay(day).getDay() === 0) assert.equal(t, 'incident');
   }
-  assert.equal(seen.size, DRILL_TYPES.length);
+  assert.equal(seen.size, DRILL_TYPES.filter((d) => d.daily !== false).length);
+  assert.ok(![...seen].some((t) => t.startsWith('explain-')), 'explain drills are not daily');
   assert.ok(tech > 60 && tech < 90, `tech days: ${tech}`);
   assert.equal(GROUPS.length, 5);
 });

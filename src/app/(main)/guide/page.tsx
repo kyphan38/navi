@@ -140,6 +140,9 @@ const BLOCKS: Block[] = [
       'The draft is checked for internal data while you type and again on the server: IPs, hosts, account ids, card numbers, long account numbers, phone numbers and emails. Remove them first.',
       'The draft stays in this tab until you close it. Only the result is saved, never the draft. recent keeps your last 20.',
       'copy for meeting copies the first line and the rewrite, ready to paste anywhere.',
+      'practice: two drills that run like any drill. explain it plainly asks you to tell one person what an infra problem means for them. explain under pushback has that person push back harder each round.',
+      'Pick who (or any), and a new situation or one of your last 5 done drills, so you explain a problem you already solved. Then the level and start.',
+      'Scores, the senior path and mistakes go to the debrief and review, the same as other drills. Both drills also show under communication on the drill page.',
     ],
   },
   {

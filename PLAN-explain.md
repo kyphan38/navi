@@ -167,6 +167,13 @@ Thay vì viết engine mới, thêm **2 drill type** vào `functions/src/drill/c
 
 *(Ghi chú: Nếu chủ app vẫn muốn tách riêng tab Practice độc lập khỏi `/drill/` với 4 tiêu chí chấm riêng `impactFirst | jargonControl | audienceFit | clearNextStep` và đánh dấu `jargonLeaks` trực tiếp trong Debrief, thì bắt buộc phải dùng Firestore transaction cho `explainPracticeTurn`/`Finish`, chặn `round <= 3` và `status === 'active'`, ghi `mistakes` bằng ID cố định `explain:<id>:0` để idempotent, và tách riêng collection `explainPractices` + `explainKeys`. Tuy nhiên phương án gộp vào `drill` engine gọn, ít bug và dễ bảo trì hơn nhiều.)*
 
+### Ghi chú khi làm P3 (2026-12-02)
+
+- `audience` lưu trong `drillKeys/{id}` (client không đọc được, không cần đổi rules `validDrill`). Redo, các vòng sau và bước chấm đều đọc lại reader từ đó.
+- 2 drill `explain-*` **không** vào drill hằng ngày (`daily: false` trong `src/lib/drills.ts`): nhóm comms có 7 loại sẽ trùng chu kỳ Chủ nhật và làm `three-audiences` không bao giờ ra nữa. Bắt đầu từ tab `practice` hoặc trang drill.
+- `fromDrillId` chỉ nhận drill `done` của chính người gọi và không phải drill `explain-*`.
+- `catalog.ts` tách phần comms/business/writing sang `drill/catalog-talk.ts` để giữ file dưới 500 dòng.
+
 ### Ghi nhận hoạt động trên Today & Heatmap
 
 - Khi dùng lại `drill` engine: hoàn thành bài drill đã tự ghi `drillId` vào `days/{today}` và hiện trên heatmap của `Map` mà không tự động tăng level của technical skills (Invariant #3). Không dùng nhầm `bumpDayReviews` (vì `bumpDayReviews` dùng để đếm số lượt ôn thẻ Leitner).

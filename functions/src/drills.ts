@@ -5,7 +5,9 @@
 
 import { getFirestore, type DocumentReference } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/https';
-import { DRILLS, ROUNDS, isDrillType, openLevels, type DrillLevel, type DrillType } from './drill/catalog.ts';
+import { DRILLS, ROUNDS, isDrillType, isExplainType, openLevels, type DrillLevel, type DrillType } from './drill/catalog.ts';
+import { AUDIENCES, type ExplainAudience } from './explain.ts';
+import { ownDrillPath, scenarioFromDrill } from './drill/from-drill.ts';
 import { fakeAnswer, fakeFinish, fakeStart } from './drill/fake.ts';
 import { ANSWER_SCHEMA, FINISH_SCHEMA, START_SCHEMA, buildAnswerPrompt, buildFinishPrompt, buildStartPrompt, cleanAnswer, parseAnswer, parseFinish, parseStart, type DrillKey, type Round, type ScenarioSource } from './drill/prompts.ts';
 import { GEMINI_MODEL_START, GEMINI_THINKING_START, GEMINI_MODEL_FINISH, GEMINI_THINKING_FINISH, thinkingOf, DAY, OPTS, guard, ask, loadProfile } from './shared.ts';
@@ -52,6 +54,8 @@ export type StartInput = {
   fromAsk?: string;
   /** Track drills (PLAN-track.md 3.3): the skill it trains, known before any tagging. */
   skillId?: string;
+  /** Explain drills only: who the learner explains to (random when not set). */
+  audience?: ExplainAudience;
 };
 
 /** Checks the level is open for this type (from the learner's done drills). */
@@ -81,8 +85,10 @@ export async function startDrill(uid: string, input: StartInput): Promise<string
   const topic = input.topic?.trim() ? input.topic.trim().slice(0, 200) : spec.topics[Math.floor(Math.random() * spec.topics.length)];
   const scenario = (input.scenario ?? '').trim().slice(0, 2000);
 
+  const audience = isExplainType(type) ? (input.audience ?? AUDIENCES[Math.floor(Math.random() * AUDIENCES.length)]) : undefined;
+
   const profile = await loadProfile(uid);
-  const res = await ask(buildStartPrompt(profile, type, lvl, topic, scenario, input.source), START_SCHEMA, parseStart, () => fakeStart(type, lvl), {
+  const res = await ask(buildStartPrompt(profile, type, lvl, topic, scenario, input.source, audience), START_SCHEMA, parseStart, () => fakeStart(type, lvl), {
     model: GEMINI_MODEL_START.value(),
     thinking: thinkingOf(GEMINI_THINKING_START.value()),
     temperature: 0.9,
@@ -120,6 +126,7 @@ export async function startDrill(uid: string, input: StartInput): Promise<string
     seniorPath: res.seniorPath,
     rubric: res.rubric,
     outline: res.outline,
+    ...(audience ? { audience } : {}),
   });
   await batch.commit();
   return ref.id;
@@ -131,7 +138,7 @@ const SKILL_ID = /^[A-Za-z0-9-]{1,40}$/;
 /** New drill: hidden story + round 1. Drops any drill still active. `redoOf` marks a redo (V5). */
 export const drillStart = onCall(OPTS, async (req) => {
   const uid = guard(req.auth);
-  const { type, level, topic, redoOf, skillId } = (req.data ?? {}) as Record<string, unknown>;
+  const { type, level, topic, redoOf, skillId, audience, fromDrillId } = (req.data ?? {}) as Record<string, unknown>;
   if (!isDrillType(type)) throw new HttpsError('invalid-argument', 'Unknown drill type');
   const spec = DRILLS[type];
   if (typeof level !== 'string' || !(spec.levels as readonly string[]).includes(level)) throw new HttpsError('invalid-argument', 'Unknown level');
@@ -142,13 +149,35 @@ export const drillStart = onCall(OPTS, async (req) => {
     // Only a skill the learner has; an unknown one is dropped, not an error.
     if ((await getFirestore().doc(`users/${uid}/skills/${skillId}`).get()).exists) skill = skillId;
   }
+  // Explain drills: a reader, and maybe a done drill of the caller's own to explain.
+  if (audience !== undefined && (!isExplainType(type) || !AUDIENCES.includes(audience as ExplainAudience))) {
+    throw new HttpsError('invalid-argument', 'Bad audience');
+  }
+  // A redo of an explain drill keeps its reader (saved in the hidden key).
+  let reader = audience as ExplainAudience | undefined;
+  if (reader === undefined && isExplainType(type) && typeof redoOf === 'string') {
+    const was = (await getFirestore().doc(`users/${uid}/drillKeys/${redoOf}`).get()).get('audience');
+    if (AUDIENCES.includes(was)) reader = was;
+  }
+  let scenario: string | undefined;
+  let pastTopic: string | undefined;
+  if (fromDrillId !== undefined) {
+    const path = isExplainType(type) ? ownDrillPath(uid, fromDrillId) : null;
+    if (!path) throw new HttpsError('invalid-argument', 'Bad drill id');
+    const past = (await getFirestore().doc(path).get()).data();
+    scenario = scenarioFromDrill(past) ?? undefined;
+    if (!scenario) throw new HttpsError('failed-precondition', 'That drill is not done');
+    if (typeof past?.topic === 'string') pastTopic = past.topic;
+  }
   const id = await runTrackedJob(uid, 'drillStart', { kind: 'drillStart', ttlMs: 190_000 }, async () => {
     const newId = await startDrill(uid, {
       type,
       level: level as DrillLevel,
-      topic: typeof topic === 'string' ? topic : undefined,
+      topic: typeof topic === 'string' ? topic : pastTopic,
       redoOf: redoOf as string | undefined,
       skillId: skill,
+      audience: reader,
+      ...(scenario ? { scenario, source: 'drill' as const } : {}),
     });
     return { result: newId, targetId: newId };
   });

@@ -4,10 +4,11 @@ import { useSyncExternalStore } from 'react';
 
 import PageHead from '@/components/PageHead';
 import PlaybookTab from '@/components/explain/PlaybookTab';
+import PracticeTab from '@/components/explain/PracticeTab';
 import RewriteTab from '@/components/explain/RewriteTab';
 
-// Practice (P3) adds a third tab here (PLAN-explain.md 8.1).
-const TABS = ['playbook', 'rewrite'] as const;
+// Tabs live in the URL hash (PLAN-explain.md 8.1).
+const TABS = ['playbook', 'rewrite', 'practice'] as const;
 type Tab = (typeof TABS)[number];
 
 function tabOf(hash: string): Tab {
@@ -37,7 +38,7 @@ export default function ExplainView() {
           </a>
         ))}
       </nav>
-      <div className="mt-8">{tab === 'rewrite' ? <RewriteTab /> : <PlaybookTab />}</div>
+      <div className="mt-8">{tab === 'rewrite' ? <RewriteTab /> : tab === 'practice' ? <PracticeTab /> : <PlaybookTab />}</div>
     </main>
   );
 }

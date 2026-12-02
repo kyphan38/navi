@@ -34,6 +34,7 @@ export type DrillType =
   | 'capacity' | 'failure-mode' | 'war-room' | 'spot-the-lie'                          // tech (added 2026-11-25)
   | 'review-ai-output' | 'brief-an-agent' | 'use-ai-or-not'                            // ai
   | 'three-audiences' | 'say-no' | 'clarify' | 'feedback' | 'status-update'           // comms
+  | 'explain-translate' | 'explain-pushback'                                          // comms (PLAN-explain.md P3)
   | 'payment-case' | 'business-impact'                                                 // business
   | 'postmortem' | 'cr-risk' | 'prioritize';                                           // writing
 export type DrillLevel = 'easy' | 'medium' | 'hard';

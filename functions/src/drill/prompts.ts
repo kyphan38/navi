@@ -3,14 +3,16 @@
 
 import { PLAIN_ENGLISH, SAFE_DATA } from '../style.ts';
 import { TERM_CARD_RULES, TERM_ITEM_SCHEMA, parseCard, termId, type TermCard } from '../terms.ts';
-import { CRITERIA, DRILLS, ROUNDS, kindRule, type AnswerKind, type Criterion, type DrillLevel, type DrillType } from './catalog.ts';
+import { READERS, type ExplainAudience } from '../explain.ts';
+import { CRITERIA, DRILLS, ROUNDS, isExplainType, kindRule, type AnswerKind, type Criterion, type DrillLevel, type DrillType } from './catalog.ts';
 
 export type Profile = { role: string; years: number; context: string; focus: string };
 
 export type Round = { prompt: string; kind: AnswerKind; options: string[]; hint: string; answer?: string; reveal?: string };
 
 /** Hidden answer, stored in drillKeys. */
-export type DrillKey = { truth: string; seniorPath: string; rubric: string; outline: string[] };
+/** `audience`: the reader of an explain drill, kept here so redo, rounds and finish use the same one. */
+export type DrillKey = { truth: string; seniorPath: string; rubric: string; outline: string[]; audience?: ExplainAudience };
 
 export type StartResult = DrillKey & { topic: string; clock: string; brief: string; round: Round };
 export type AnswerResult = { reveal: string; round: Round };
@@ -104,10 +106,24 @@ function roundRules(level: DrillLevel): string {
 }
 
 /** Where a scenario comes from: a problem the learner met at work, or a public postmortem. */
-export type ScenarioSource = 'work' | 'postmortem';
+export type ScenarioSource = 'work' | 'postmortem' | 'drill';
 
-export function buildStartPrompt(p: Profile, type: DrillType, level: DrillLevel, topic: string, scenario = '', source: ScenarioSource = 'work'): string {
+/** The reader of an explain drill, for every prompt of that drill; empty for other drills. */
+function readerLine(type: DrillType, audience: ExplainAudience | undefined): string {
+  return isExplainType(type) && audience && READERS[audience] ? `\nThe reader in this drill is ${READERS[audience]}\n` : '';
+}
+
+export function buildStartPrompt(
+  p: Profile,
+  type: DrillType,
+  level: DrillLevel,
+  topic: string,
+  scenario = '',
+  source: ScenarioSource = 'work',
+  audience?: ExplainAudience,
+): string {
   const spec = DRILLS[type];
+  const reader = readerLine(type, audience) && `${readerLine(type, audience)}Name this reader and their role in the brief, and keep the same reader in every round.\n`;
   return `${PLAIN_ENGLISH}
 ${SAFE_DATA}
 
@@ -116,7 +132,7 @@ ${aboutLearner(p)}
 
 Drill type: ${type}. ${spec.brief}
 Level: ${level}. Total rounds: ${ROUNDS[level]}.
-Topic: ${topic}.
+Topic: ${topic}.${reader}
 If the topic does not fit the learner's usual setting (for example Kubernetes, GPUs or model serving), set the story where it fits, as close to their work as makes sense.
 ${scenario ? `\n${SCENARIO_LEAD[source]}\n${scenario}\n` : ''}
 First decide the hidden story, then write round 1. The learner never sees the hidden parts.
@@ -150,8 +166,16 @@ export const WAR_ROOM_REVEAL = `Write the reveal as 2-4 chat messages in the inc
   wrong or old logs, a support lead with customer reports, and a staff engineer who gives one small hint only when the learner is stuck.
   Messages can be wrong or noisy; the hidden story decides what is true.`;
 
+/** Explain-pushback reveals are the reader talking back, so the learner practises answering a real person. */
+export const PUSHBACK_REVEAL = `Write the reveal as the reader's reply, as "Name (role): \"...\"", 1-3 short sentences in their own plain words.
+  React to what the learner said: if they used infra words, the reader is lost or worried and asks what it means;
+  if they skipped money, customers or the timeline, the reader asks about it. Push a little harder each round, stay polite.
+  The next round asks the learner to answer this reply.`;
+
 const SCENARIO_LEAD: Record<ScenarioSource, string> = {
   work: 'Base the story on this real problem the learner met at work (keep its shape, change names and numbers):',
+  drill: `The learner already solved this technical drill. Reuse its situation and numbers, but the job now is to explain it
+to the reader, not to fix it again:`,
   postmortem: `Replay this real public incident. The hidden truth is what really happened, in the same order.
 The learner sees only the first signals; do not name the company or the cause in the brief or the rounds:`,
 };
@@ -163,6 +187,7 @@ ${SAFE_DATA}
 
 You run a practice drill (${type}, level ${level}). ${aboutLearner(p)}
 
+${readerLine(type, key.audience)}
 HIDDEN story (never say it out loud): ${key.truth}
 HIDDEN round plan: ${key.outline.map((o, i) => `${i + 1}. ${o}`).join(' ')}
 
@@ -182,7 +207,8 @@ The learner just answered round ${rounds.length}. Return JSON:
   After the block, at most one short sentence.`
       : ''
   }${type === 'war-room' ? `
-  ${WAR_ROOM_REVEAL}` : ''}
+  ${WAR_ROOM_REVEAL}` : ''}${type === 'explain-pushback' ? `
+  ${PUSHBACK_REVEAL}` : ''}
 - "round": round ${next} of ${ROUNDS[level]}, following the plan but reacting to what the learner did.
 
 ${roundRules(level)}`;
@@ -195,7 +221,7 @@ export function buildFinishPrompt(p: Profile, type: DrillType, level: DrillLevel
 
 You coach a junior engineer after a practice drill (${type}, level ${level}). ${aboutLearner(p)}
 Be kind but honest. Praise what was good, then say clearly what to fix.
-
+${readerLine(type, key.audience)}
 HIDDEN story: ${key.truth}
 Senior path: ${key.seniorPath}
 Rubric: ${key.rubric}

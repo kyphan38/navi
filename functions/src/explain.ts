@@ -20,7 +20,8 @@ export type ExplainRewriteResult = {
   missing: string[];
 };
 
-const WHO: Record<ExplainAudience, string> = {
+/** Who each reader is and what they care about; the rewrite and the explain drills use it. */
+export const READERS: Record<ExplainAudience, string> = {
   'dev-qe': 'app developers or QE. They know app code, APIs and tests. They often do not know AWS, Kubernetes, Terraform, networking or IAM. They want: which API or test is hit, infra or app code, a workaround, and when to run again. Words like API, test, staging, deploy and logs are fine for them.',
   pm: 'a project or delivery manager. They know timelines, scope and team links, not tech. They want: is the timeline late, what is blocked, who must decide, options, and the next update time.',
   business: 'business, banking ops or customer service people. They know payments, settlement, cut-off times and customers, not IT. They want: are customers hit, are money and data safe, what to tell customers, and how long. Every infra word is jargon for them (pod, TLS, NAT, connection pool, rollback, idempotency, 502/504).',
@@ -56,7 +57,7 @@ ${SAFE_DATA}
 A DevOps engineer at a bank (payments on AWS) wrote a draft for people outside DevOps.
 Help them say it so the reader gets it at once.
 
-The reader is ${WHO[audience]}
+The reader is ${READERS[audience]}
 The draft is for ${SHAPE[channel]}
 
 Rules for the rewrite:

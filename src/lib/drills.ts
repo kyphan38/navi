@@ -6,7 +6,8 @@ import type { Criterion, Drill, DrillGroup, DrillLevel, DrillType, Score } from 
 const ALL: readonly DrillLevel[] = ['easy', 'medium', 'hard'];
 
 /** All drill types (PLAN-navi.md 6.3). Server list: functions/src/drill/catalog.ts (a test keeps them equal). */
-export const DRILL_TYPES: readonly { type: DrillType; group: DrillGroup; label: string; line: string; levels: readonly DrillLevel[] }[] = [
+/** `daily: false` keeps a type out of the daily drill (it starts from its own page). */
+export const DRILL_TYPES: readonly { type: DrillType; group: DrillGroup; label: string; line: string; levels: readonly DrillLevel[]; daily?: false }[] = [
   { type: 'incident', group: 'tech', label: 'incident', line: 'Something breaks in production. What do you do?', levels: ALL },
   { type: 'security-review', group: 'tech', label: 'security review', line: 'Find the risks in Terraform or IAM.', levels: ALL },
   { type: 'why-chain', group: 'tech', label: 'why chain', line: 'Ask "why" until you reach the real cause.', levels: ALL },
@@ -25,6 +26,8 @@ export const DRILL_TYPES: readonly { type: DrillType; group: DrillGroup; label: 
   { type: 'clarify', group: 'comms', label: 'clarify', line: 'Turn a vague request into clear work.', levels: ALL },
   { type: 'feedback', group: 'comms', label: 'feedback', line: 'Give and take feedback well.', levels: ALL },
   { type: 'status-update', group: 'comms', label: 'status update', line: 'Three clear lines while things are on fire.', levels: ALL },
+  { type: 'explain-translate', group: 'comms', label: 'explain it plainly', line: 'Tell a non-DevOps person what an infra problem means for them.', levels: ALL, daily: false },
+  { type: 'explain-pushback', group: 'comms', label: 'explain under pushback', line: 'They push back. Stay calm, plain and right.', levels: ALL, daily: false },
   { type: 'payment-case', group: 'business', label: 'payment case', line: 'Charged twice, stuck, or failed. Find out why.', levels: ALL },
   { type: 'business-impact', group: 'business', label: 'business impact', line: 'Customers, money, rules: how bad is it?', levels: ALL },
   { type: 'postmortem', group: 'writing', label: 'postmortem', line: 'Write a short, blameless postmortem.', levels: ALL },
@@ -141,11 +144,13 @@ export function typeForDay(day: string): DrillType {
   if (parseDay(day).getDay() === 0) return 'incident';
   const n = dayNumber(day);
   const half = Math.floor(n / 2);
-  const tech = DRILL_TYPES.filter((t) => t.group === 'tech');
+  // Explain drills stay out: 7 comms types would line up with Sunday and skip one type forever.
+  const daily = DRILL_TYPES.filter((t) => t.daily !== false);
+  const tech = daily.filter((t) => t.group === 'tech');
   if (n % 2 === 0) return tech[half % tech.length].type;
   const others = GROUPS.filter((g) => g.group !== 'tech');
   const group = others[half % others.length].group;
-  const inGroup = DRILL_TYPES.filter((t) => t.group === group);
+  const inGroup = daily.filter((t) => t.group === group);
   return inGroup[Math.floor(half / others.length) % inGroup.length].type;
 }
 

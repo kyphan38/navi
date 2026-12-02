@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useUid } from '@/components/AuthGate';
 import { aiError, startDrill } from '@/lib/ai';
 import { useAiJob } from '@/lib/aiJobs';
+import type { ExplainAudience } from '@/types/explain';
 import type { DrillLevel, DrillType } from '@/types/navi';
 
 /** Starts a drill on the server, then opens it. */
@@ -17,11 +18,27 @@ export function useStartDrill() {
   const busy = localBusy || job.pending;
   const [error, setError] = useState<string | null>(null);
 
-  const start = async (type: DrillType, level: DrillLevel, topic?: string, redoOf?: string, skillId?: string) => {
+  /** `explain`: reader and past drill for the explain drills (PLAN-explain.md P3). */
+  const start = async (
+    type: DrillType,
+    level: DrillLevel,
+    topic?: string,
+    redoOf?: string,
+    skillId?: string,
+    explain?: { audience?: ExplainAudience; fromDrillId?: string },
+  ) => {
     setBusy(true);
     setError(null);
     try {
-      const { id } = await startDrill({ type, level, ...(topic ? { topic } : {}), ...(redoOf ? { redoOf } : {}), ...(skillId ? { skillId } : {}) });
+      const { id } = await startDrill({
+        type,
+        level,
+        ...(topic ? { topic } : {}),
+        ...(redoOf ? { redoOf } : {}),
+        ...(skillId ? { skillId } : {}),
+        ...(explain?.audience ? { audience: explain.audience } : {}),
+        ...(explain?.fromDrillId ? { fromDrillId: explain.fromDrillId } : {}),
+      });
       router.push(`/drill/play/?id=${id}`);
     } catch (err) {
       setError(aiError(err));
