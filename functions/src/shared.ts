@@ -12,7 +12,9 @@ import { isAllowed } from './access.ts';
 import { type Profile } from './drill/prompts.ts';
 import { generateText, type Thinking } from './gemini.ts';
 
-setGlobalOptions({ region: 'asia-southeast1', maxInstances: 2 });
+// One user: one instance (it serves many requests at once). 2 per function hit the project's
+// regional CPU quota during rollouts, when old and new revisions count together.
+setGlobalOptions({ region: 'asia-southeast1', maxInstances: 1 });
 initializeApp();
 
 export const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
