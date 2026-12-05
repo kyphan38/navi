@@ -21,7 +21,7 @@ import {
   type Turn,
 } from './interview.ts';
 import { findInternalData } from './internalData.ts';
-import { GEMINI_MODEL_FINISH, GEMINI_THINKING_FINISH, OPTS, ask, guard, loadProfile, thinkingOf } from './shared.ts';
+import { LIGHT, GEMINI_MODEL_FINISH, GEMINI_THINKING_FINISH, OPTS, ask, guard, loadProfile, thinkingOf } from './shared.ts';
 import { runTrackedJob } from './aiJobs.ts';
 
 const ID = /^[A-Za-z0-9]{1,40}$/;
@@ -62,7 +62,7 @@ export const interviewStart = onCall(OPTS, async (req) => {
 });
 
 /** Saves the answer and asks the next question; `over` when all 5 main questions are answered. */
-export const interviewAnswer = onCall(OPTS, async (req) => {
+export const interviewAnswer = onCall({ ...OPTS, ...LIGHT }, async (req) => {
   const uid = guard(req.auth);
   const { id, answer } = (req.data ?? {}) as { id?: unknown; answer?: unknown };
   if (typeof id !== 'string' || !ID.test(id)) throw new HttpsError('invalid-argument', 'Bad id');
@@ -85,7 +85,7 @@ export const interviewAnswer = onCall(OPTS, async (req) => {
 });
 
 /** Feedback per main question, a better answer for each, and what to practise. */
-export const interviewFinish = onCall(OPTS, async (req) => {
+export const interviewFinish = onCall({ ...OPTS, ...LIGHT }, async (req) => {
   const uid = guard(req.auth);
   const { id } = (req.data ?? {}) as { id?: unknown };
   if (typeof id !== 'string' || !ID.test(id)) throw new HttpsError('invalid-argument', 'Bad id');

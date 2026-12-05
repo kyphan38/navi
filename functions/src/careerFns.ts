@@ -84,7 +84,7 @@ export const storyDraft = onCall({ ...OPTS, ...LIGHT }, async (req) => {
 });
 
 /** 5 exam-style questions for one course module. Not saved; wrong ones go to review in the app. */
-export const moduleExam = onCall(OPTS, async (req) => {
+export const moduleExam = onCall({ ...OPTS, ...LIGHT }, async (req) => {
   const uid = guard(req.auth);
   const d = (req.data ?? {}) as Record<string, unknown>;
   const course = { title: text(d.courseTitle, 300), goal: text(d.goal, 300) };

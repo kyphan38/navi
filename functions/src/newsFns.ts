@@ -99,7 +99,7 @@ export const weeklyDigest = onSchedule(
 );
 
 /** The same digest on demand (the News page button). At most once an hour. */
-export const newsNow = onCall({ ...OPTS, secrets: [GEMINI_API_KEY, DAILY_DEV_TOKEN], timeoutSeconds: 540 }, async (req) => {
+export const newsNow = onCall({ ...OPTS, ...LIGHT, secrets: [GEMINI_API_KEY, DAILY_DEV_TOKEN], timeoutSeconds: 540 }, async (req) => {
   const uid = guard(req.auth);
   const weekId = weekIdAt(Date.now());
   const snap = await getFirestore().doc(`users/${uid}/digests/${weekId}`).get();

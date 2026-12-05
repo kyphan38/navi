@@ -106,7 +106,7 @@ export const skillTag = onCall({ ...OPTS, timeoutSeconds: 300 }, async (req) => 
  * "Explain it back" (level 4). The model plays a junior and asks 3 questions,
  * one per call; after the 3rd answer it grades. A pass is saved as evidence.
  */
-export const explainBack = onCall(OPTS, async (req) => {
+export const explainBack = onCall({ ...OPTS, ...LIGHT }, async (req) => {
   const uid = guard(req.auth);
   const { skillId, turns: rawTurns } = (req.data ?? {}) as { skillId?: unknown; turns?: unknown };
   if (typeof skillId !== 'string' || !/^[a-z0-9-]{1,80}$/.test(skillId)) throw new HttpsError('invalid-argument', 'Bad skill id');
