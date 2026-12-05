@@ -374,7 +374,7 @@ D-0: warm-up (P3).
 Mỗi tháng, từ job apply_now/stretch: đếm kỹ năng hay gặp. Kỹ năng hay gặp mà CV chưa có → thêm câu gap-bridge
 vào `external-devops` và đưa vào kế hoạch học (drill/learn của navi). Không lưu số liệu thị trường trong navi.
 
-### Câu hỏi chờ chủ app chốt (đề xuất mặc định trong ngoặc)
+### Câu hỏi đã chốt (2026-12-05: chủ app đồng ý cả 3 đề xuất trong ngoặc)
 
 - **Q1** Gói `active` luyện thế nào trước khi có lịch: trộn vào Today (~2 câu/ngày) hay chỉ mở tay cuối tuần?
   (Đề xuất: trộn vào Today, chỉ 1 gói.)
