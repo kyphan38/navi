@@ -26,7 +26,7 @@ export default function Rail() {
     <>
       <nav
         aria-label="Main"
-        className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-line bg-surface px-3 pt-[calc(env(safe-area-inset-top)+24px)] pb-4 font-mono text-[13px] md:flex"
+        className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-line bg-surface px-3 pt-[calc(env(safe-area-inset-top)+24px)] pb-4 font-mono text-[13px] md:flex print:hidden!"
       >
         <span className="mb-5 px-2.5 tracking-[0.12em] text-ink">navi</span>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-x-none">
@@ -54,7 +54,7 @@ export default function Rail() {
 
       <nav
         aria-label="Main"
-        className="sticky top-0 z-20 flex gap-3 overflow-x-auto bg-bg px-5 pt-[calc(env(safe-area-inset-top)+14px)] pb-2.5 font-mono text-[12px] [scrollbar-width:none] md:hidden"
+        className="sticky top-0 z-20 flex gap-3 overflow-x-auto bg-bg px-5 pt-[calc(env(safe-area-inset-top)+14px)] pb-2.5 font-mono text-[12px] [scrollbar-width:none] md:hidden print:hidden!"
       >
         {PLACES.map(({ place, href }) => (
           <PhoneWord key={place} place={place} href={href} on={place === current} />

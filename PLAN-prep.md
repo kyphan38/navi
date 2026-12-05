@@ -276,6 +276,15 @@ Function mới: `prepMockStart`, `prepMockFinish` (thay cho `prepMock` ở mục
 
 **Việc thêm cho P3:** nút retire cho câu `manual` (curveball sẽ dồn lại sau nhiều lần mock).
 
+P1 + P2 đã commit (navi `4142a39`, upkeep `c020c90`), chưa push, chưa deploy.
+
+**Trạng thái P3 (2026-12-05): xong, chưa commit, chưa deploy.** Tab `day`: bảng sẵn sàng theo nhóm, khởi động 15 phút
+(chỉ câu đã luyện, đọc to + đồng hồ, không gọi AI, không lưu), cheat sheet in được (chỉ phần sheet được in, token màu
+luôn sáng khi in), ghi câu hỏi thật (`origin: 'real'`, quét blocklist trên máy trước khi ghi). Nút `retire` cho câu không
+phải seed. Mở cheat sheet = đặt `revealedDay` cho các câu có từ khoá (giống nút `keywords`). Logic thuần ở
+`src/lib/prep-day.ts` (Hydrogen viết, Claude review). AGY (gemini-4-neon-medium) review 2 vòng, approve.
+Chưa kiểm tra bằng mắt bản in thật.
+
 **P3 (trước ngày phỏng vấn):** cheat sheet in được + bài khởi động 15 phút sáng ngày phỏng vấn (giới thiệu 1 phút,
 3 story, 2 câu hỏi hỏi lại, đọc cheat sheet, không câu mới); ghi câu hỏi thật sau buổi phỏng vấn (`origin: 'real'`); bảng sẵn sàng theo nhóm.
 

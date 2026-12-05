@@ -280,3 +280,25 @@ textarea:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* Paper is always light: reset the theme tokens (same specificity as the dark rules, later wins). */
+@media print {
+  :root,
+  :root[data-theme="dark"],
+  :root:not([data-theme="light"]) {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #ffffff;
+    --sunk: #ffffff;
+    --ink: #000000;
+    --muted: #333333;
+    --faint: #555555;
+    --line: #cccccc;
+    --line-strong: #999999;
+    color-scheme: light;
+  }
+  .column {
+    max-width: none;
+    padding: 0;
+  }
+}

@@ -10,6 +10,7 @@ import {
   getDocs,
   onSnapshot,
   query,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
@@ -18,7 +19,7 @@ import {
 
 import { getDb } from '@/lib/firebase-client';
 import type { planImport } from '@/lib/prep-import';
-import type { PrepAttempt, PrepMock, PrepQuestion, PrepSet, PrepSource } from '@/types/prep';
+import type { Flow, PrepAttempt, PrepMock, PrepQuestion, PrepSet, PrepSource } from '@/types/prep';
 
 const warn = (what: string) => (err: unknown) => console.warn(`[repo] ${what}`, err);
 
@@ -97,9 +98,55 @@ export function watchMockAttempts(uid: string, mockId: string, cb: (items: PrepA
 export function patchPrepQuestion(
   uid: string,
   id: string,
-  patch: Partial<Pick<PrepQuestion, 'revealedDay' | 'context' | 'pinned' | 'studiedAt'>>,
+  patch: Partial<Pick<PrepQuestion, 'revealedDay' | 'context' | 'pinned' | 'studiedAt' | 'status'>>,
 ): Promise<void> {
   return updateDoc(doc(questionsCol(uid), id), patch);
+}
+
+/**
+ * A question asked in a real interview (origin 'real'), kept to practise. The text was
+ * scanned on the device first. Re-import never touches it: prepDiff skips non-seed questions.
+ */
+export async function addRealQuestion(uid: string, setId: string, flow: Flow, text: string, order: number): Promise<string> {
+  const ref = doc(questionsCol(uid));
+  const data: PrepQuestion = {
+    setId,
+    flow,
+    order,
+    cvRef: null,
+    cvHash: null,
+    text,
+    intent: '',
+    goodSignals: [],
+    redFlags: [],
+    checklist: [],
+    stories: [],
+    probes: [],
+    status: 'active',
+    origin: 'real',
+    context: '',
+    pinned: null,
+    revealedDay: null,
+    studyNote: null,
+    studiedAt: null,
+    mark: 'none',
+    tries: 0,
+    lastAt: null,
+    nextAt: null,
+    lastReadyDay: null,
+    readyStep: 0,
+  };
+  await setDoc(ref, data);
+  return ref.id;
+}
+
+/** Marks questions as seen today (the cheat sheet shows their keywords). */
+export async function revealPrepQuestions(uid: string, ids: string[], day: string): Promise<void> {
+  for (let i = 0; i < ids.length; i += BATCH_LIMIT) {
+    const batch = writeBatch(getDb());
+    ids.slice(i, i + BATCH_LIMIT).forEach((id) => batch.update(doc(questionsCol(uid), id), { revealedDay: day }));
+    await batch.commit();
+  }
 }
 
 export function setPrepInterviewDate(uid: string, setId: string, day: string | null): Promise<void> {

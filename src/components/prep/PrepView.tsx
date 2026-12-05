@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useUid } from '@/components/AuthGate';
 import PageHead from '@/components/PageHead';
 import PrepCard from '@/components/prep/PrepCard';
+import PrepDayView from '@/components/prep/PrepDayView';
 import PrepImport from '@/components/prep/PrepImport';
 import PrepMockView from '@/components/prep/PrepMockView';
 import { useNow } from '@/hooks/useNow';
@@ -13,8 +14,8 @@ import { MARK_SYMBOL, prepQueue, sortFlow } from '@/lib/prep';
 import { watchPrepQuestions, watchPrepSets, watchPrepSource, type PrepQuestionDoc, type PrepSetDoc } from '@/lib/repo-prep';
 import { FLOWS, type PrepSource } from '@/types/prep';
 
-type View = 'today' | 'flow' | 'cv' | 'mock' | 'import';
-const VIEWS: View[] = ['today', 'flow', 'cv', 'mock', 'import'];
+type View = 'today' | 'flow' | 'cv' | 'mock' | 'day' | 'import';
+const VIEWS: View[] = ['today', 'flow', 'cv', 'mock', 'day', 'import'];
 // Recordings for listen-back stay on the device for 30 days.
 const KEEP_TAKES_MS = 30 * 86_400_000;
 
@@ -70,21 +71,23 @@ export default function PrepView() {
 
   return (
     <main className="column">
-      <PageHead title="prep" meta={graded ? `${ready} of ${graded} ready` : undefined} />
+      <div className="print:hidden">
+        <PageHead title="prep" meta={graded ? `${ready} of ${graded} ready` : undefined} />
+      </div>
 
       {opened ? (
         <PrepCard key={opened.id} uid={uid} q={opened} onClose={() => setOpenId(null)} />
       ) : (
         <>
-          <nav className="mt-6 flex flex-wrap gap-4 font-mono text-[13px] tracking-[0.12em]">
+          <nav className="mt-6 flex flex-wrap gap-4 font-mono text-[13px] tracking-[0.12em] print:hidden">
             {VIEWS.map((v) => (
               <button key={v} type="button" onClick={() => setView(v)} className={v === shownView ? 'text-ink' : 'text-faint hover:text-ink'}>
                 {v}
               </button>
             ))}
           </nav>
-          {(shownView === 'flow' || shownView === 'cv') && sets.length > 1 && (
-            <div className="mt-3 flex flex-wrap gap-3 text-[14px]">
+          {(shownView === 'flow' || shownView === 'cv' || shownView === 'day') && sets.length > 1 && (
+            <div className="mt-3 flex flex-wrap gap-3 text-[14px] print:hidden">
               {sets.map((s) => (
                 <button key={s.id} type="button" onClick={() => setSetId(s.id)} className={s.id === current ? 'text-ink' : 'text-faint hover:text-ink'}>
                   {s.title}
@@ -158,6 +161,7 @@ export default function PrepView() {
               })}
 
             {shownView === 'mock' && <PrepMockView uid={uid} questions={questions} sets={sets} />}
+            {shownView === 'day' && current && <PrepDayView key={current} uid={uid} questions={questions} setId={current} facts={source?.facts ?? []} />}
             {shownView === 'import' && <PrepImport uid={uid} questions={questions} sets={sets} />}
           </section>
         </>

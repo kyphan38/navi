@@ -129,6 +129,19 @@ export default function PrepCard({ uid, q, onClose }: { uid: string; q: PrepQues
           <button type="button" onClick={() => speak(q.text)} className="hover:text-ink">
             read
           </button>
+          {/* Seed questions leave with the seed; manual and real ones are retired here. */}
+          {q.origin !== 'seed' && (
+            <button
+              type="button"
+              onClick={() => {
+                void patchPrepQuestion(uid, q.id, { status: 'retired' });
+                onClose();
+              }}
+              className="hover:text-ink"
+            >
+              retire
+            </button>
+          )}
           <button type="button" onClick={onClose} className="hover:text-ink">
             close
           </button>
