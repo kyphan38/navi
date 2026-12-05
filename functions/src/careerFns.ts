@@ -29,14 +29,14 @@ import {
 } from './career.ts';
 import { highestOpen, startDrill } from './drills.ts';
 import { findInternalData } from './internalData.ts';
-import { OPTS, ask, guard, loadProfile } from './shared.ts';
+import { LIGHT, OPTS, ask, guard, loadProfile } from './shared.ts';
 import { hashString, runTrackedJob } from './aiJobs.ts';
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.normalize('NFC').trim().slice(0, max) : '');
 const ID = /^[A-Za-z0-9]{1,40}$/;
 
 /** "practice this" under an Ask a senior answer: the best drill type, at the highest open level. */
-export const drillFromAsk = onCall(OPTS, async (req) => {
+export const drillFromAsk = onCall({ ...OPTS, ...LIGHT }, async (req) => {
   const uid = guard(req.auth);
   const { askId } = (req.data ?? {}) as { askId?: unknown };
   if (typeof askId !== 'string' || !ID.test(askId)) throw new HttpsError('invalid-argument', 'Bad id');
@@ -52,7 +52,7 @@ export const drillFromAsk = onCall(OPTS, async (req) => {
 });
 
 /** "practice this" under the postmortem of the week: replay the real incident as a drill. */
-export const drillFromPostmortem = onCall(OPTS, async (req) => {
+export const drillFromPostmortem = onCall({ ...OPTS, ...LIGHT }, async (req) => {
   const uid = guard(req.auth);
   const { weekId } = (req.data ?? {}) as { weekId?: unknown };
   if (typeof weekId !== 'string' || !/^[0-9W-]{1,20}$/.test(weekId)) throw new HttpsError('invalid-argument', 'Bad id');
@@ -68,7 +68,7 @@ export const drillFromPostmortem = onCall(OPTS, async (req) => {
 });
 
 /** A STAR story draft from a finished drill or a "used at work" note. Not saved. */
-export const storyDraft = onCall(OPTS, async (req) => {
+export const storyDraft = onCall({ ...OPTS, ...LIGHT }, async (req) => {
   const uid = guard(req.auth);
   const { kind, source } = (req.data ?? {}) as { kind?: unknown; source?: unknown };
   if (kind !== 'drill' && kind !== 'work') throw new HttpsError('invalid-argument', 'Bad kind');
@@ -100,7 +100,7 @@ export const moduleExam = onCall(OPTS, async (req) => {
 const BRAG_SCHEMA = { type: 'object', properties: { markdown: { type: 'string' } }, required: ['markdown'] };
 
 /** One-page brag doc for a quarter, written only from the facts the app gathered. Not saved. */
-export const bragDoc = onCall(OPTS, async (req) => {
+export const bragDoc = onCall({ ...OPTS, ...LIGHT }, async (req) => {
   const uid = guard(req.auth);
   const { quarter, facts } = (req.data ?? {}) as { quarter?: unknown; facts?: unknown };
   const q = text(quarter, 20);
@@ -123,7 +123,7 @@ export const bragDoc = onCall(OPTS, async (req) => {
 });
 
 /** Skills and levels a target role needs, picked from the learner's skill list. Not saved. */
-export const roleNeeds = onCall(OPTS, async (req) => {
+export const roleNeeds = onCall({ ...OPTS, ...LIGHT }, async (req) => {
   const uid = guard(req.auth);
   const role = text((req.data as { role?: unknown } | undefined)?.role, 120);
   if (role.length < 3) throw new HttpsError('invalid-argument', 'Write the role');

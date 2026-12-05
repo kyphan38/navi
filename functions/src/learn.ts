@@ -8,9 +8,9 @@ import { HttpsError, onCall } from 'firebase-functions/https';
 import { hashString, runTrackedJob } from './aiJobs.ts';
 import { EXPLAIN_TURNS, GRADE_SCHEMA, QUESTION_SCHEMA, TAG_SCHEMA, buildGradePrompt, buildQuestionPrompt, buildTagPrompt, cleanTurns, fakeGrade, fakeQuestion, fakeTags, parseGrade, parseQuestion, parseTags, type TagItem } from './skills.ts';
 import { MAX_TOC, SPLIT_SCHEMA, buildSplitPrompt, chunkToc, fakeSplit, parseSplit, type SplitModule } from './course.ts';
-import { GEMINI_MODEL_FINISH, GEMINI_THINKING_FINISH, thinkingOf, OPTS, guard, ask, loadProfile } from './shared.ts';
+import { LIGHT, GEMINI_MODEL_FINISH, GEMINI_THINKING_FINISH, thinkingOf, OPTS, guard, ask, loadProfile } from './shared.ts';
 
-export const courseSplit = onCall({ ...OPTS, timeoutSeconds: 300 }, async (req) => {
+export const courseSplit = onCall({ ...OPTS, ...LIGHT, timeoutSeconds: 300 }, async (req) => {
   const uid = guard(req.auth);
   const { text } = (req.data ?? {}) as { text?: unknown };
   if (typeof text !== 'string' || !text.trim()) throw new HttpsError('invalid-argument', 'Paste the course contents first');

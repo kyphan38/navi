@@ -40,6 +40,10 @@ export function thinkingOf(v: string): Thinking | undefined {
 export const DAY = 86_400_000;
 // A strong model once took 51 s to write a drill; leave room for one retry.
 export const OPTS = { secrets: [GEMINI_API_KEY], timeoutSeconds: 180, memory: '512MiB' as const };
+// A third of a vCPU, one request at a time. The project's regional Cloud Run CPU quota counts every
+// function's max CPU (twice during a rollout), so timer jobs and rare one-off calls use this to leave room.
+// Gemini calls wait on the network, so less CPU does not slow them much.
+export const LIGHT = { cpu: 'gcf_gen1' as const, concurrency: 1 };
 
 export const fakeAi = () => process.env.FUNCTIONS_EMULATOR === 'true' && process.env.NAVI_FAKE_AI === '1';
 

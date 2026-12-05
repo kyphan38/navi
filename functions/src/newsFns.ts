@@ -12,7 +12,7 @@ import { generateGrounded } from './gemini.ts';
 import { fetchCommunity } from './community.ts';
 import { POSTMORTEM_SOURCES, sourceOf } from './sources.ts';
 import { buildDigestPrompt, buildPostmortemPrompt, checkLink, fakeDigest, fakePostmortems, keepWorking, parseDigest, parsePostmortems, weekIdAt } from './news.ts';
-import { GEMINI_API_KEY, DAILY_DEV_TOKEN, ALLOWED_USER_EMAIL, GEMINI_MODEL, OPTS, fakeAi, guard, modelError, loadProfile } from './shared.ts';
+import { LIGHT, GEMINI_API_KEY, DAILY_DEV_TOKEN, ALLOWED_USER_EMAIL, GEMINI_MODEL, OPTS, fakeAi, guard, modelError, loadProfile } from './shared.ts';
 import { runTrackedJob } from './aiJobs.ts';
 
 async function ground<T>(prompt: string, parse: (text: string) => T, fake: () => string): Promise<T> {
@@ -91,7 +91,7 @@ async function buildDigest(uid: string): Promise<string> {
 
 /** Sunday 06:00 Vietnam time: the digest for the one allowed user. */
 export const weeklyDigest = onSchedule(
-  { schedule: '0 6 * * 0', timeZone: 'Asia/Ho_Chi_Minh', secrets: [GEMINI_API_KEY, DAILY_DEV_TOKEN], timeoutSeconds: 540, memory: '512MiB' },
+  { schedule: '0 6 * * 0', timeZone: 'Asia/Ho_Chi_Minh', secrets: [GEMINI_API_KEY, DAILY_DEV_TOKEN], timeoutSeconds: 540, memory: '512MiB', ...LIGHT },
   async () => {
     const user = await getAuth().getUserByEmail(ALLOWED_USER_EMAIL.value());
     await buildDigest(user.uid);

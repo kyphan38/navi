@@ -8,7 +8,7 @@ import { FieldPath, getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { onSchedule } from 'firebase-functions/scheduler';
 import { MONTH_SCHEMA, buildMonthPrompt, fakeMonth, monthBefore, monthRange, parseMonth, summarizeMonth, type MonthInput } from './month.ts';
-import { GEMINI_API_KEY, ALLOWED_USER_EMAIL, GEMINI_MODEL_FINISH, GEMINI_THINKING_FINISH, thinkingOf, ask, loadProfile } from './shared.ts';
+import { LIGHT, GEMINI_API_KEY, ALLOWED_USER_EMAIL, GEMINI_MODEL_FINISH, GEMINI_THINKING_FINISH, thinkingOf, ask, loadProfile } from './shared.ts';
 
 async function buildMonthReview(uid: string, month: string): Promise<void> {
   const db = getFirestore();
@@ -68,7 +68,7 @@ async function buildMonthReview(uid: string, month: string): Promise<void> {
 
 /** 1st of the month, 07:00 Vietnam time: a review of the month before. */
 export const monthlyReview = onSchedule(
-  { schedule: '0 7 1 * *', timeZone: 'Asia/Ho_Chi_Minh', secrets: [GEMINI_API_KEY], timeoutSeconds: 300, memory: '512MiB' },
+  { schedule: '0 7 1 * *', timeZone: 'Asia/Ho_Chi_Minh', secrets: [GEMINI_API_KEY], timeoutSeconds: 300, memory: '512MiB', ...LIGHT },
   async () => {
     const user = await getAuth().getUserByEmail(ALLOWED_USER_EMAIL.value());
     await buildMonthReview(user.uid, monthBefore(Date.now()));

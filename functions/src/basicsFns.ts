@@ -12,7 +12,7 @@ import { onSchedule } from 'firebase-functions/scheduler';
 import { CONCEPTS, conceptOf, isConceptId } from './basics/catalog.ts';
 import { MAX_REVIEWS, deckStuck, levelFor, linkedConcept, nextKind, pickSession, vnDay, type StateLite } from './basics/pick.ts';
 import { LESSON_SCHEMA, QUESTION_SCHEMA, buildLessonPrompt, buildQuestionPrompt, fakeLesson, fakeQuestion, parseLesson, parseQuestion } from './basics/prompts.ts';
-import { ALLOWED_USER_EMAIL, GEMINI_API_KEY, GEMINI_MODEL_START, GEMINI_THINKING_START, OPTS, ask, guard, loadProfile, thinkingOf } from './shared.ts';
+import { LIGHT, ALLOWED_USER_EMAIL, GEMINI_API_KEY, GEMINI_MODEL_START, GEMINI_THINKING_START, OPTS, ask, guard, loadProfile, thinkingOf } from './shared.ts';
 import { runTrackedJob } from './aiJobs.ts';
 
 /** Lessons and questions are foundations: the strong model, low temperature. Nobody waits for them. */
@@ -114,7 +114,7 @@ export async function prepareDay(uid: string, now: number): Promise<string> {
 
 /** 04:00 Vietnam time: today's session for the one allowed user. */
 export const basicsDaily = onSchedule(
-  { schedule: '0 4 * * *', timeZone: 'Asia/Ho_Chi_Minh', secrets: [GEMINI_API_KEY], timeoutSeconds: 540, memory: '512MiB' },
+  { schedule: '0 4 * * *', timeZone: 'Asia/Ho_Chi_Minh', secrets: [GEMINI_API_KEY], timeoutSeconds: 540, memory: '512MiB', ...LIGHT },
   async () => {
     const user = await getAuth().getUserByEmail(ALLOWED_USER_EMAIL.value());
     await prepareDay(user.uid, Date.now());
