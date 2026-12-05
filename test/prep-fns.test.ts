@@ -12,9 +12,8 @@ import {
   reviewText,
   type PrepQuestionLite,
 } from '../functions/src/prep.ts';
-import { verdictOfDrill } from '../functions/src/prepDrill.ts';
 import { buildCurveballPrompt, buildSummaryPrompt, curveballSlot as serverSlot, fakeCurveball, fakeSummary, isMockMinutes, parseCurveball, parseSummary } from '../functions/src/prepMock.ts';
-import { applyVerdictOn, isDayId, vnDay } from '../functions/src/prepSchedule.ts';
+import { applyVerdictOn, isDayId, verdictOfDrill, vnDay } from '../functions/src/prepSchedule.ts';
 import { speechNumbers as serverSpeech } from '../functions/src/speechNumbers.ts';
 import { PLAIN_ENGLISH } from '../functions/src/style.ts';
 import { FLOW_TIME_SEC, applyVerdict, sendBlockers } from '@/lib/prep';

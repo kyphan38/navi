@@ -7,14 +7,7 @@ import { logger } from 'firebase-functions';
 import { percent } from './drill/catalog.ts';
 import { findInternalData } from './internalData.ts';
 import { QID, loadContext } from './prepCore.ts';
-import { applyVerdictOn, vnDay } from './prepSchedule.ts';
-import type { Verdict } from './prep.ts';
-
-/** Drill score (percent) to a prep verdict. A drill is never a cold spoken answer, so it cannot give ready alone. */
-export function verdictOfDrill(pct: number | null): Verdict | null {
-  if (pct === null) return null;
-  return pct >= 80 ? 'ready' : pct >= 55 ? 'almost' : 'not-yet';
-}
+import { applyVerdictOn, verdictOfDrill, vnDay } from './prepSchedule.ts';
 
 /** The question and CV-level background, as the drill's scenario. */
 export async function prepScenario(uid: string, qid: unknown): Promise<{ qid: string; scenario: string }> {

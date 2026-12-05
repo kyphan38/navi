@@ -56,3 +56,9 @@ export function applyVerdictOn(q: ScheduleInput, verdict: Verdict, cold: boolean
   }
   return { mark, readyStep, lastReadyDay, nextAt: now + interval * DAY, lastAt: now, tries: q.tries + 1 };
 }
+
+/** Drill score (percent) to a prep verdict. A drill is never a cold spoken answer, so it cannot give ready alone. */
+export function verdictOfDrill(pct: number | null): Verdict | null {
+  if (pct === null) return null;
+  return pct >= 80 ? 'ready' : pct >= 55 ? 'almost' : 'not-yet';
+}
