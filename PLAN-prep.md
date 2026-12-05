@@ -293,6 +293,12 @@ review chéo (rules + Functions + > 4 file).
 
 ---
 
+**Deploy P1-P3 (2026-12-05):** rules + web (Vercel) + 4 Function prep đã lên. 11 Function cũ (drillFinish,
+interviewStart/Finish, basicsLab/Now, moduleExam, newsNow, skillTag, storyDraft, termCard, termQuiz) **không cập nhật
+được**: hết quota CPU Cloud Run vùng asia-southeast1 (31 service x 1 vCPU, lúc rollout bản cũ và mới cùng tính).
+Chúng vẫn chạy code cũ, vẫn tương thích. Thiếu duy nhất: drill xong chưa cập nhật mark câu prep. Cần: tăng quota
+hoặc giảm CPU cho Function ít dùng, rồi deploy lại 11 Function đó.
+
 ## 9b. P4 - Gói theo JD (target pack) - THIẾT KẾ, chưa làm
 
 ### Mục tiêu
