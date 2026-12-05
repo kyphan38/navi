@@ -293,6 +293,100 @@ review chéo (rules + Functions + > 4 file).
 
 ---
 
+## 9b. P4 - Gói theo JD (target pack) - THIẾT KẾ, chưa làm
+
+### Mục tiêu
+
+Giữ 2 chế độ: **internal transfer** (ưu tiên, ~70%) và **công ty ngoài** (Tyme, Orange Logic... từ linkedin-radar,
+mức >= NAB). Khi rảnh: luyện theo **JD thật** của công ty định apply, để trước buổi phỏng vấn biết rõ yêu cầu nào
+đã sẵn sàng, thiếu gì, câu nào dễ bị hỏi.
+
+### Hiện trạng có sẵn (không làm lại)
+
+- 2 bộ gốc: `nab-sre` (internal), `external-devops` (ngoài chung). `setWeights` chia 70/30, tuần cuối 90/10.
+- linkedin-radar (`~/ws/tools/linkedin-radar/data/radar.db`): `jobs.description` (JD đầy đủ), `job_evals`
+  (`fit_bucket`, `agent_summary`, `interview_focus`, `red_flags_json`), `company_evals` (`vs_nab`, `summary`,
+  `culture_note`). Hiện có 9 job apply_now, 12 stretch. Theo dõi đơn ứng tuyển ở radar (`user_status`), không ở navi.
+- `planImport` coi file seed là toàn bộ: câu seed không có trong file bị retire. Nên gói **gộp vào `prep-seed.json`**.
+
+### Quyết định (sau review AGY 2026-12-05)
+
+| # | Quyết định | Lý do |
+|---|---|---|
+| T1 | Gói tạo **ngoài app** (Claude Code đọc radar.db + `~/ws/cv`), giống P0. `prep-seed.json` thành **file sinh ra** từ `build-seed` (phần gốc + các gói), không sửa tay | Giữ D1/D5; Claude có ngữ cảnh CV để kiểm tra trung thực; không thêm Function |
+| T2 | Chỉ tạo gói khi **quyết định apply**. Chỉ **1 gói `active`** trong Today cùng lúc; gói khác `paused` | 30% phần ngoài = ~2 câu/ngày: đủ đưa 1 gói lên `●` trong ~2 tuần, không đủ cho 3 gói |
+| T3 | Gói **tự đủ** (~12-15 câu): có câu `opening` riêng (pitch 60 s cho công ty đó) và chỉ 2-3 góc CV/behavioral cần đóng khung theo công ty. **Không** kế thừa `base` | `base` phá giả định `q.setId` trong `prepCore` (persona, interviewDate), `prepMockStart`, `prepQueue`. Câu chung vẫn luyện ở `external-devops` |
+| T4 | `jd.must[]` (chỉ must-have, bỏ `nice`) giữ `qids: string[]`, trỏ được tới câu của gói **hoặc** câu của bộ gốc (chỉ đọc mark). Câu hỏi không có `reqRefs` | Bảng phủ JD đọc mark của câu chung mà không buộc bộ gốc vào gói tạm |
+| T5 | `status` (`active` / `paused` / `closed`) do **app** giữ (như `interviewDate`): `applyImport` không ghi đè. Bộ có trong Firestore mà không còn trong file seed → `closed` (không xoá, giữ lịch sử mock). Bộ `closed`: mọi câu (cả `manual`, `real`) ra khỏi hàng đợi, set switcher, `setWeights` | Một nguồn sự thật; tránh bộ "ma" và câu curveball/real còn sót |
+| T6 | Không gieo sẵn `studyNote` cho câu gap-bridge. Gợi ý học đặt ở `jd.must[].study` (hiện trên bảng phủ JD). `studyNote` chỉ do review đặt khi `gap: knowledge` thật | Gap-bridge nói thật + cách tiếp cận vẫn có thể `ready` (mục 1, 6); không chặn luyện |
+| T7 | Câu `scenario` có thể có `drillType` (một `DrillType` có sẵn: `incident`, `cost`, `tradeoff`, `security-review`, `failure-mode`, `capacity`, `war-room`, `logs`; mặc định `incident`) | Vòng tech ngoài thử tay nghề (FinOps, Terraform, trade-off): dùng lại engine drill, 0 Function mới |
+
+### Luồng
+
+1. **Chọn job:** trong Claude Code, mode mới của skill linkedin-radar (ví dụ `prep <job_id>`) đọc JD + eval + công ty.
+2. **Tạo gói** `~/ws/cv/targets/<slug>.json`:
+   - `jd`: company, role, url, `must[]` (id, text, `have` yes / partial / no, `qids`, `study?`), `brief[]`.
+   - `brief`: 3-5 dòng **công khai** về công ty (sản phẩm, stack, quy mô). Không lấy `vs_nab`, `comp_note`, hay
+     ghi chú nội bộ NAB.
+   - persona theo JD (ví dụ "Engineering manager at a digital bank, Databricks data platform").
+   - Câu hỏi: `opening` riêng; `motivation` (why this company, why leave NAB nói tích cực, lương / notice period);
+     câu theo must-have có (`have` yes / partial) hỏi sâu bằng story trong `facts`; **gap-bridge** cho must-have
+     `have: no` (K8s production, on-call, Databricks); 1-2 `scenario` theo stack của họ (có `drillType`);
+     3 câu `reverse` riêng.
+3. **Chủ app duyệt gói** (bắt buộc, như P0).
+4. **Gộp:** `~/ws/cv/build-seed` = phần gốc + mọi gói chưa đóng → `prep-seed.json` → import trong navi như cũ.
+5. **Luyện:** gói `active` vào Today; mở bộ gói để luyện thêm, mock, xem tab `day` (bảng phủ JD, cheat sheet có `brief`).
+6. **Sau phỏng vấn thật:** ghi câu thật vào gói (P3 đã có). Đóng gói trong app khi xong.
+
+### Thay đổi trong navi (P4a)
+
+- **Dữ liệu:** `PrepSet` thêm `status` và `jd: { company, role, url, must[], brief[] } | null`. `SeedQuestion` /
+  `PrepQuestion` thêm `drillType?`. Rules + rules-check theo. `applyImport` giữ `status`, đánh `closed` bộ vắng mặt.
+- **Quét:** `scanSeed` quét mọi chữ trong `set.jd`; Functions chạy `findInternalData` trên `jd.must` trước khi đưa vào prompt.
+- **Thuần (có test):** `jdCoverage(set, questions)` → mỗi must-have: câu phủ, mark tốt nhất, gap hay không.
+  `prepQueue`: kiểm tra trọng số bộ > 0 **trước** khi gom "to study" (sửa lỗi bộ paused làm ngập mục học).
+  `setWeights`: bỏ bộ `paused` / `closed`; gói `active` chia phần ngoài với `external-devops` (xem câu hỏi Q2).
+  Quy tắc 5 ngày cuối: với gói ngoài, giữ câu nằm trong `jd.must[].qids` dù flow nào (không bị lọc như `sre-core`).
+- **UI:** tab `day`: bảng phủ JD (must-have: ● / ◐ / ◌ / gap, kèm `study`) khi bộ có `jd`; cheat sheet thêm `brief`.
+  Set switcher có nút đổi `status`. `PrepCard`: nút drill dùng `drillType` của câu.
+- **Review:** prompt nhận `jd.must` (đã quét) của bộ để chấm "câu trả lời có chạm yêu cầu JD không".
+
+- **Tương thích:** trong rules, `status`, `jd`, `drillType` là tùy chọn; đọc mặc định `status ?? 'active'`, `jd ?? null`
+  (doc cũ chưa có field vẫn chạy, `setPrepInterviewDate` vẫn qua rules). `jdCoverage` bỏ qua qid đã retire / không có.
+  Bật một gói `active` chỉ tự `paused` các gói khác (`jd != null`), không đụng `nab-sre` / `external-devops`;
+  `setWeights` vẫn chịu được khi lỡ có 2 gói active. Có test cho cả ba.
+
+AGY design review (gemini-4-neon-high, 2 vòng): approve.
+
+### P4b (chỉ khi đã có lịch phỏng vấn ngoài)
+
+Mock theo **vòng**: screen (opening, motivation, cv 30 s: cần `short` trong `PrepMockView`), tech (sre-core, scenario,
+cv), manager (behavioral, motivation). `PrepMock.round`; curveball theo vòng (tech: từ must-have `have: no`;
+screen / manager: motivation hoặc behavioral, phải mở `CURVEBALL_SCHEMA`). Tùy chọn `round` trên câu `origin: 'real'`.
+
+### Lịch trước buổi phỏng vấn ngoài
+
+D-7: mock 45 phút của gói. D-3: ôn must-have chưa `●` + gap-bridge (quy tắc 5 ngày ở trên). D-1: cheat sheet + brief.
+D-0: warm-up (P3).
+
+### Tín hiệu thị trường (ngoài app)
+
+Mỗi tháng, từ job apply_now/stretch: đếm kỹ năng hay gặp. Kỹ năng hay gặp mà CV chưa có → thêm câu gap-bridge
+vào `external-devops` và đưa vào kế hoạch học (drill/learn của navi). Không lưu số liệu thị trường trong navi.
+
+### Câu hỏi chờ chủ app chốt (đề xuất mặc định trong ngoặc)
+
+- **Q1** Gói `active` luyện thế nào trước khi có lịch: trộn vào Today (~2 câu/ngày) hay chỉ mở tay cuối tuần?
+  (Đề xuất: trộn vào Today, chỉ 1 gói.)
+- **Q2** Gói `active` chưa có ngày phỏng vấn: lấy cả 30% hay chia với `external-devops`? Khi NAB và gói ngoài cùng vào
+  7 ngày cuối: bên nào thắng? (Đề xuất: gói 20%, `external-devops` 10%; cùng tuần cuối thì buổi gần hơn được 60%.)
+- **Q3** Đóng gói thì câu `real` của gói: giữ lưu trữ cùng gói, hay chuyển sang `external-devops` để vẫn ôn?
+  (Đề xuất: chuyển sang `external-devops`, vì câu hỏi thật hay lặp lại ở công ty khác.)
+
+### Ngoài phạm vi P4
+
+Tạo gói trong app (dán JD, Gemini sinh câu); tự scrape; theo dõi đơn ứng tuyển trong navi.
+
 ## 10. Tính năng thêm (chủ app chọn)
 
 Đã đưa vào phase: kiểm tra trung thực và số liệu, L3 hoài nghi, 2 độ dài, `gap`, `directStart`, curveball, sự cố tương tác,
