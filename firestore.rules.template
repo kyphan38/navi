@@ -211,15 +211,27 @@ service cloud.firestore {
         && strList(d.facts, 80, 600)
         && d.importedAt is int;
     }
+    // A target pack's job description (PLAN-prep.md 9b). Rules cannot loop, so must[] items are
+    // checked by the app; here only the shape and sizes.
+    function validPrepJd(j) {
+      return j == null || (j is map
+        && j.keys().hasOnly(['company','role','url','must','brief'])
+        && str(j.company, 120) && str(j.role, 200) && str(j.url, 500)
+        && j.must is list && j.must.size() <= 12
+        && strList(j.brief, 8, 300));
+    }
+    // status and jd are optional: sets saved before P4 have neither.
     function validPrepSet(d) {
-      return d.keys().hasOnly(['title','target','persona','interviewDate'])
+      return d.keys().hasOnly(['title','target','persona','interviewDate','status','jd'])
         && str(d.title, 120) && d.title.size() > 0
         && d.target in ['internal','external']
         && str(d.persona, 1500)
-        && optDay(d.interviewDate);
+        && optDay(d.interviewDate)
+        && (!('status' in d) || d.status in ['active','paused','closed'])
+        && (!('jd' in d) || validPrepJd(d.jd));
     }
     function validPrepQuestion(d) {
-      return d.keys().hasOnly(['setId','flow','order','cvRef','cvHash','text','intent','goodSignals','redFlags','checklist','stories','probes','status','origin','context','pinned','revealedDay','studyNote','studiedAt','mark','tries','lastAt','nextAt','lastReadyDay','readyStep'])
+      return d.keys().hasOnly(['setId','flow','order','cvRef','cvHash','text','intent','goodSignals','redFlags','checklist','stories','probes','status','origin','context','pinned','revealedDay','studyNote','studiedAt','mark','tries','lastAt','nextAt','lastReadyDay','readyStep','drillType'])
         && str(d.setId, 60) && d.setId.size() > 0
         && d.flow in ['opening','cv','mindset','sre-core','scenario','behavioral','motivation','reverse']
         && d.order is int
@@ -239,7 +251,8 @@ service cloud.firestore {
         && d.tries is int && d.tries >= 0
         && optInt(d.lastAt) && optInt(d.nextAt)
         && optDay(d.lastReadyDay)
-        && d.readyStep in [0, 1, 2];
+        && d.readyStep in [0, 1, 2]
+        && (!('drillType' in d) || d.drillType in ['incident','cost','tradeoff','security-review','failure-mode','capacity','war-room','logs']);
     }
 
     // Target role (V10): needs come from roleNeeds, the learner can change levels.

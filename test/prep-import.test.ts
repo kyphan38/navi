@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { findInternalData } from '@/lib/internal-data';
 import { hashText } from '@/lib/prep';
-import { loadBlocklist, parsePrepSeed, planImport, saveBlocklist, scanSeed } from '@/lib/prep-import';
-import type { PrepQuestion, PrepSeed } from '@/types/prep';
+import { loadBlocklist, parsePrepSeed, planImport, planSetStatus, saveBlocklist, scanSeed } from '@/lib/prep-import';
+import type { PrepQuestion, PrepSeed, PrepSet } from '@/types/prep';
 
 function makeRawSeed() {
   return {
@@ -271,4 +272,96 @@ test('loadBlocklist and saveBlocklist round trip and handle bad JSON', () => {
 
   data.set('navi.prep.blocklist', JSON.stringify({ not: 'an array' }));
   assert.deepEqual(loadBlocklist(store), []);
+});
+
+function withPack() {
+  const raw = makeRawSeed();
+  return {
+    ...raw,
+    sets: [
+      ...raw.sets,
+      {
+        id: 'pack-acme',
+        title: 'Acme DevOps',
+        target: 'external' as const,
+        persona: 'Engineering manager at a bank.',
+        interviewDate: null,
+        jd: {
+          company: 'Acme',
+          role: 'DevOps Engineer',
+          url: 'https://example.com/job',
+          must: [{ id: 'aws', text: 'AWS in production', have: 'yes', qids: ['int-cv-1'], study: null }],
+          brief: ['A digital bank.'],
+        },
+      },
+    ],
+    questions: [...raw.questions, { id: 'acme-scn-1', set: 'pack-acme', flow: 'scenario', cvRef: null, text: 'Cut our AWS bill.', drillType: 'cost' }],
+  };
+}
+
+type LooseJd = { must: { qids: string[] }[]; brief: string[] };
+const jdOf = (r: ReturnType<typeof withPack>, i = 2) => (r.sets[i] as unknown as { jd: LooseJd }).jd;
+
+test('parsePrepSeed reads a pack jd and a scenario drillType', () => {
+  const seed = parsePrepSeed(withPack());
+  const pack = seed.sets.find((s) => s.id === 'pack-acme')!;
+  assert.equal(pack.jd?.company, 'Acme');
+  assert.deepEqual(pack.jd?.must[0].qids, ['int-cv-1']);
+  assert.equal(seed.sets.find((s) => s.id === 'ext-devops')!.jd, null);
+  assert.equal(seed.questions.find((q) => q.id === 'acme-scn-1')!.drillType, 'cost');
+});
+
+test('parsePrepSeed rejects bad pack links, drill types and internal packs', () => {
+  const badLink = withPack();
+  jdOf(badLink).must[0].qids = ['nope'];
+  assert.throws(() => parsePrepSeed(badLink), /unknown question nope/);
+  const badDrill = withPack();
+  (badDrill.questions[badDrill.questions.length - 1] as { drillType: string }).drillType = 'say-no';
+  assert.throws(() => parsePrepSeed(badDrill), /unknown drillType/);
+  const notScenario = withPack();
+  Object.assign(notScenario.questions[0], { drillType: 'cost' });
+  assert.throws(() => parsePrepSeed(notScenario), /not a scenario/);
+  const internalPack = withPack();
+  Object.assign(internalPack.sets[0], { jd: jdOf(internalPack) });
+  assert.throws(() => parsePrepSeed(internalPack), /not external/);
+});
+
+test('scanSeed scans the pack jd text', () => {
+  const raw = withPack();
+  jdOf(raw).brief = ['Works with ACME-SECRET.'];
+  const hits = scanSeed(parsePrepSeed(raw), () => []);
+  assert.ok(hits.some((h) => h.startsWith('pack-acme')));
+});
+
+test('scanSeed allows a job id in the pack url; parsePrepSeed rejects a non-http url', () => {
+  const raw = withPack();
+  (jdOf(raw) as unknown as { url: string }).url = 'https://www.linkedin.com/jobs/view/4487129530/';
+  assert.deepEqual(scanSeed(parsePrepSeed(raw), findInternalData), []);
+  const bad = withPack();
+  (jdOf(bad) as unknown as { url: string }).url = 'javascript:alert(1)';
+  assert.throws(() => parsePrepSeed(bad), /must start with http/);
+});
+
+test('planSetStatus: a missing internal set closes without moving its real questions', () => {
+  const seed = parsePrepSeed(withPack());
+  const gone: PrepSet & { id: string } = { id: 'int-old', title: 'Old', target: 'internal', persona: '', interviewDate: null };
+  const real = { id: 'r2', setId: 'int-old', origin: 'real', status: 'active' } as unknown as PrepQuestion & { id: string };
+  assert.deepEqual(planSetStatus(seed.sets, [gone], [real]).close, [{ id: 'int-old', baseId: 'ext-devops', moveReal: [] }]);
+});
+
+test('planSetStatus: new pack active only without another active pack; missing sets close', () => {
+  const seed = parsePrepSeed(withPack());
+  const fresh = planSetStatus(seed.sets, [], []);
+  assert.equal(fresh.status['pack-acme'], 'active');
+  assert.equal(fresh.status['ext-devops'], 'active');
+
+  const other: PrepSet & { id: string } = { id: 'pack-old', title: 'Old', target: 'external', persona: '', interviewDate: null, status: 'active', jd: { company: 'Old', role: 'r', url: '', must: [], brief: [] } };
+  const real = { id: 'r1', setId: 'pack-old', origin: 'real', status: 'active' } as unknown as PrepQuestion & { id: string };
+  const plan = planSetStatus(seed.sets, [other], [real]);
+  assert.equal(plan.status['pack-acme'], 'active', 'pack-old is gone from the seed, so it does not count');
+  assert.deepEqual(plan.close, [{ id: 'pack-old', baseId: 'ext-devops', moveReal: ['r1'] }]);
+
+  const kept = planSetStatus([...seed.sets, { ...other }], [other], [real]);
+  assert.equal(kept.status['pack-acme'], 'paused');
+  assert.deepEqual(kept.close, []);
 });

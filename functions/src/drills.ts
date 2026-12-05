@@ -182,6 +182,7 @@ export const drillStart = onCall(OPTS, async (req) => {
     if (typeof past?.topic === 'string') pastTopic = past.topic;
   }
   const prep = prepQid !== undefined ? await prepScenario(uid, prepQid) : null;
+  if (prep && prep.drillType !== type) throw new HttpsError('invalid-argument', 'Wrong drill type for this question');
   if (prep) scenario = prep.scenario;
   // A prep drill uses the asked level when it is open, else the highest open one.
   let lvl = level as DrillLevel;

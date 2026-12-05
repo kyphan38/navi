@@ -39,6 +39,7 @@ export type Question = PrepQuestionLite &
     revealedDay: string | null;
     studyNote: string | null;
     studiedAt: number | null;
+    drillType?: string;
   };
 export type Attempt = {
   qid: string;
@@ -90,6 +91,11 @@ export async function loadContext(uid: string, qid: string) {
   const cvLine = q.cvRef
     ? (src.cv.find((c) => c.id === q.cvRef)?.text ?? null)
     : null;
+  // Target pack (PLAN-prep.md 9b): the must-haves this question is linked to, or all of them.
+  const must =
+    (setSnap.get("jd") as { must?: { text: string; qids: string[] }[] } | null | undefined)?.must ?? [];
+  const linked = must.filter((m) => m.qids?.includes(qid));
+  const jdMust = (linked.length ? linked : must).map((m) => String(m.text ?? "").slice(0, 300)).slice(0, 12);
   return {
     qid,
     qRef,
@@ -98,6 +104,7 @@ export async function loadContext(uid: string, qid: string) {
     interviewDate,
     facts: src.facts ?? [],
     cvLine,
+    jdMust,
   };
 }
 
@@ -112,7 +119,7 @@ export function checkGradable(ctx: Ctx): void {
     throw new HttpsError("failed-precondition", "This question is retired.");
   // The owner can edit these in Firestore directly, so check them here too.
   const stored = findInternalData(
-    [ctx.q.text, ctx.q.context, ...(ctx.q.pinned ?? [])].join("\n"),
+    [ctx.q.text, ctx.q.context, ctx.persona, ...(ctx.q.pinned ?? []), ...ctx.jdMust].join("\n"),
   );
   if (stored.length)
     throw new HttpsError(

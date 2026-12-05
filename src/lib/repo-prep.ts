@@ -6,6 +6,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDocs,
   onSnapshot,
@@ -19,7 +20,7 @@ import {
 
 import { getDb } from '@/lib/firebase-client';
 import type { planImport } from '@/lib/prep-import';
-import type { Flow, PrepAttempt, PrepMock, PrepQuestion, PrepSet, PrepSource } from '@/types/prep';
+import type { Flow, PrepAttempt, PrepMock, PrepQuestion, PrepSet, PrepSource, SetStatus } from '@/types/prep';
 
 const warn = (what: string) => (err: unknown) => console.warn(`[repo] ${what}`, err);
 
@@ -149,6 +150,22 @@ export async function revealPrepQuestions(uid: string, ids: string[], day: strin
   }
 }
 
+/** Status changes for target packs (activatePack), in one batch. */
+export async function setSetStatuses(uid: string, changes: { id: string; status: SetStatus }[]): Promise<void> {
+  if (!changes.length) return;
+  const batch = writeBatch(getDb());
+  for (const c of changes) batch.update(doc(setsCol(uid), c.id), { status: c.status });
+  await batch.commit();
+}
+
+/** Closes a pack; its real-interview questions move to the base external set (owner decision Q3). */
+export async function closePrepSet(uid: string, setId: string, baseId: string | null, moveReal: string[]): Promise<void> {
+  const batch = writeBatch(getDb());
+  batch.update(doc(setsCol(uid), setId), { status: 'closed' });
+  if (baseId) for (const qid of moveReal) batch.update(doc(questionsCol(uid), qid), { setId: baseId });
+  await batch.commit();
+}
+
 export function setPrepInterviewDate(uid: string, setId: string, day: string | null): Promise<void> {
   return updateDoc(doc(setsCol(uid), setId), { interviewDate: day });
 }
@@ -178,10 +195,18 @@ export async function applyImport(uid: string, plan: ReturnType<typeof planImpor
 
   await push((b) => b.set(sourceRef(uid), plan.source));
 
+  // interviewDate and status belong to the app: only a new set gets them from the plan.
   for (const s of plan.sets) {
-    const { id, title, target, persona, interviewDate } = s;
-    const data = existingSetIds.has(id) ? { title, target, persona } : { title, target, persona, interviewDate };
+    const { id, title, target, persona, interviewDate, jd } = s;
+    const data = existingSetIds.has(id)
+      ? { title, target, persona, jd: jd ?? null }
+      : { title, target, persona, interviewDate, jd: jd ?? null, status: plan.setPlan.status[id] ?? 'active' };
     await push((b) => b.set(doc(setsCol(uid), id), data, { merge: true }));
+  }
+
+  for (const c of plan.setPlan.close) {
+    await push((b) => b.update(doc(setsCol(uid), c.id), { status: 'closed' }));
+    for (const qid of c.moveReal) await push((b) => b.update(doc(questionsCol(uid), qid), { setId: c.baseId }));
   }
 
   for (const q of plan.create) {
@@ -190,7 +215,9 @@ export async function applyImport(uid: string, plan: ReturnType<typeof planImpor
   }
 
   for (const u of plan.update) {
-    await push((b) => b.update(doc(questionsCol(uid), u.id), u.patch));
+    // update() keeps omitted keys, so a drillType removed from the seed is deleted here.
+    const patch = 'drillType' in u.patch ? u.patch : { ...u.patch, drillType: deleteField() };
+    await push((b) => b.update(doc(questionsCol(uid), u.id), patch));
   }
 
   if (ops > 0) await batch.commit();

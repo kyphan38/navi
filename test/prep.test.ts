@@ -11,6 +11,7 @@ import {
   prepDiff,
   prepQueue,
   scanBlocklist,
+  setStatus,
   setWeights,
   sortFlow,
 } from '@/lib/prep';
@@ -345,5 +346,163 @@ test('prepQueue skips retired and reverse, splits study, applies last-5-days fil
   assert.deepEqual(
     closeRes.due.map((q) => q.id),
     ['keep-opening', 'keep-motivation', 'keep-almost', 'keep-cv'],
+  );
+});
+
+test('setStatus defaults undefined to active and preserves explicit values', () => {
+  assert.equal(setStatus({}), 'active');
+  assert.equal(setStatus({ status: 'active' }), 'active');
+  assert.equal(setStatus({ status: 'paused' }), 'paused');
+  assert.equal(setStatus({ status: 'closed' }), 'closed');
+});
+
+test('setWeights handles target packs, 2/3 vs 1/3 split, final-week cases a-d, and paused/closed sets', () => {
+  const today = '2026-12-05';
+  const approx = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} !== ${expected}`);
+
+  // Paused and closed sets get 0; all inactive returns all zeros
+  const allInactive = setWeights(
+    [
+      { id: 'int', target: 'internal', interviewDate: null, status: 'paused' },
+      { id: 'pack', target: 'external', interviewDate: null, status: 'closed', pack: true },
+    ],
+    today,
+  );
+  assert.deepEqual(allInactive, { int: 0, pack: 0 });
+
+  // Case a: neither final -> internal 0.7, external 0.3 (packs 2/3 = 0.2, base 1/3 = 0.1)
+  const caseA = setWeights(
+    [
+      { id: 'int', target: 'internal', interviewDate: '2026-12-20', status: 'active' },
+      { id: 'base', target: 'external', interviewDate: null, status: 'active', pack: false },
+      { id: 'p1', target: 'external', interviewDate: '2026-12-25', status: 'active', pack: true },
+      { id: 'p2', target: 'external', interviewDate: null, status: 'active', pack: true },
+      { id: 'p-paused', target: 'external', interviewDate: '2026-12-06', status: 'paused', pack: true },
+      { id: 'p-closed', target: 'external', interviewDate: null, status: 'closed', pack: true },
+    ],
+    today,
+  );
+  approx(caseA.int, 0.7);
+  approx(caseA.base, 0.1);
+  approx(caseA.p1, 0.1);
+  approx(caseA.p2, 0.1);
+  assert.equal(caseA['p-paused'], 0);
+  assert.equal(caseA['p-closed'], 0);
+
+  // Case b: only internalFinal -> internal 0.9, external 0.1 (packs 2/3, base 1/3)
+  const caseB = setWeights(
+    [
+      { id: 'int', target: 'internal', interviewDate: '2026-12-10' },
+      { id: 'base', target: 'external', interviewDate: null },
+      { id: 'p1', target: 'external', interviewDate: '2026-12-20', pack: true },
+    ],
+    today,
+  );
+  approx(caseB.int, 0.9);
+  approx(caseB.p1, 0.1 * (2 / 3));
+  approx(caseB.base, 0.1 * (1 / 3));
+
+  // Case c: only packFinal -> final pack(s) share 0.6, internal 0.4, other external 0
+  const caseC = setWeights(
+    [
+      { id: 'int', target: 'internal', interviewDate: '2026-12-25' },
+      { id: 'base', target: 'external', interviewDate: null },
+      { id: 'p-soon-1', target: 'external', interviewDate: '2026-12-08', pack: true },
+      { id: 'p-soon-2', target: 'external', interviewDate: '2026-12-08', pack: true },
+      { id: 'p-later', target: 'external', interviewDate: '2026-12-10', pack: true },
+    ],
+    today,
+  );
+  approx(caseC.int, 0.4);
+  approx(caseC['p-soon-1'], 0.3);
+  approx(caseC['p-soon-2'], 0.3);
+  assert.equal(caseC['p-later'], 0);
+  assert.equal(caseC.base, 0);
+
+  // Case d1: both in final week, internalFinal <= packFinal (tie goes to internal) -> internal 0.6, final pack 0.4
+  const caseDTie = setWeights(
+    [
+      { id: 'int', target: 'internal', interviewDate: '2026-12-09' },
+      { id: 'base', target: 'external', interviewDate: null },
+      { id: 'p-tie', target: 'external', interviewDate: '2026-12-09', pack: true },
+    ],
+    today,
+  );
+  approx(caseDTie.int, 0.6);
+  approx(caseDTie['p-tie'], 0.4);
+  assert.equal(caseDTie.base, 0);
+
+  // Case d2: both in final week, packFinal < internalFinal -> final pack 0.6, internal 0.4
+  const caseDPack = setWeights(
+    [
+      { id: 'int', target: 'internal', interviewDate: '2026-12-11' },
+      { id: 'base', target: 'external', interviewDate: null },
+      { id: 'p-early', target: 'external', interviewDate: '2026-12-07', pack: true },
+    ],
+    today,
+  );
+  approx(caseDPack.int, 0.4);
+  approx(caseDPack['p-early'], 0.6);
+  assert.equal(caseDPack.base, 0);
+
+  // No activeInternal -> external takes 1.0 split 2/3 packs, 1/3 base
+  const onlyExternal = setWeights(
+    [
+      { id: 'int-paused', target: 'internal', interviewDate: null, status: 'paused' },
+      { id: 'base', target: 'external', interviewDate: null },
+      { id: 'pack', target: 'external', interviewDate: null, pack: true },
+    ],
+    today,
+  );
+  assert.equal(onlyExternal['int-paused'], 0);
+  approx(onlyExternal.pack, 2 / 3);
+  approx(onlyExternal.base, 1 / 3);
+
+  // No activeInternal and a pack in its final week -> that pack 0.9, base 0.1, other packs 0
+  const packFinalOnly = setWeights(
+    [
+      { id: 'int-paused', target: 'internal', interviewDate: null, status: 'paused' },
+      { id: 'base', target: 'external', interviewDate: null },
+      { id: 'p-soon', target: 'external', interviewDate: '2026-12-08', pack: true },
+      { id: 'p-later', target: 'external', interviewDate: null, pack: true },
+    ],
+    today,
+  );
+  approx(packFinalOnly['p-soon'], 0.9);
+  approx(packFinalOnly.base, 0.1);
+  assert.equal(packFinalOnly['p-later'], 0);
+});
+
+test('prepQueue skips paused/closed study items and keeps mustQids in the last 5 days', () => {
+  const today = dayOf(NOON_DEC_05);
+  const sets = [
+    { id: 'paused-pack', target: 'external' as const, interviewDate: null, status: 'paused' as const, pack: true },
+    { id: 'closed-pack', target: 'external' as const, interviewDate: null, status: 'closed' as const, pack: true },
+    {
+      id: 'active-pack',
+      target: 'external' as const,
+      interviewDate: addDays(today, 3),
+      status: 'active' as const,
+      pack: true,
+      mustQids: ['must-sre'],
+    },
+  ];
+  const qs = [
+    makeQuestion('paused-study', { setId: 'paused-pack', studyNote: 'Read this', studiedAt: null }),
+    makeQuestion('paused-due', { setId: 'paused-pack', mark: 'none' }),
+    makeQuestion('closed-study', { setId: 'closed-pack', studyNote: 'Old note', studiedAt: null }),
+    makeQuestion('active-study', { setId: 'active-pack', studyNote: 'Keep me', studiedAt: null }),
+    makeQuestion('must-sre', { setId: 'active-pack', flow: 'sre-core', mark: 'none' }),
+    makeQuestion('drop-sre', { setId: 'active-pack', flow: 'sre-core', mark: 'none' }),
+  ];
+
+  const res = prepQueue(qs, sets, NOON_DEC_05, 6);
+  assert.deepEqual(
+    res.study.map((q) => q.id),
+    ['active-study'],
+  );
+  assert.deepEqual(
+    res.due.map((q) => q.id),
+    ['must-sre'],
   );
 });

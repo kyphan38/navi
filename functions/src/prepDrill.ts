@@ -10,7 +10,7 @@ import { QID, loadContext } from './prepCore.ts';
 import { applyVerdictOn, verdictOfDrill, vnDay } from './prepSchedule.ts';
 
 /** The question and CV-level background, as the drill's scenario. */
-export async function prepScenario(uid: string, qid: unknown): Promise<{ qid: string; scenario: string }> {
+export async function prepScenario(uid: string, qid: unknown): Promise<{ qid: string; scenario: string; drillType: string }> {
   if (typeof qid !== 'string' || !QID.test(qid)) throw new HttpsError('invalid-argument', 'Bad question id');
   const ctx = await loadContext(uid, qid);
   if (ctx.q.status === 'retired') throw new HttpsError('failed-precondition', 'This question is retired.');
@@ -24,7 +24,7 @@ export async function prepScenario(uid: string, qid: unknown): Promise<{ qid: st
     .join('\n')
     .slice(0, 2000);
   if (findInternalData(scenario).length) throw new HttpsError('invalid-argument', 'Remove internal data from the question or facts first.');
-  return { qid, scenario };
+  return { qid, scenario, drillType: ctx.q.drillType ?? 'incident' };
 }
 
 /** After a prep drill: a warm try, so at best the mark stays or moves to almost. */

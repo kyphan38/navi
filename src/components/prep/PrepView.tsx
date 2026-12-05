@@ -10,7 +10,7 @@ import PrepImport from '@/components/prep/PrepImport';
 import PrepMockView from '@/components/prep/PrepMockView';
 import { useNow } from '@/hooks/useNow';
 import { pruneTakes } from '@/lib/audio-store';
-import { MARK_SYMBOL, prepQueue, sortFlow } from '@/lib/prep';
+import { MARK_SYMBOL, prepQueue, setStatus, sortFlow } from '@/lib/prep';
 import { watchPrepQuestions, watchPrepSets, watchPrepSource, type PrepQuestionDoc, type PrepSetDoc } from '@/lib/repo-prep';
 import { FLOWS, type PrepSource } from '@/types/prep';
 
@@ -61,13 +61,16 @@ export default function PrepView() {
   if (!questions) return <main className="column" />;
 
   const live = questions.filter((q) => q.status !== 'retired');
-  const current = setId ?? sets.find((s) => s.target === 'internal')?.id ?? sets[0]?.id ?? null;
+  // Closed packs leave every list; their history stays in Firestore.
+  const openSets = sets.filter((s) => setStatus(s) !== 'closed');
+  const current = (setId && openSets.some((s) => s.id === setId) ? setId : null) ?? openSets.find((s) => s.target === 'internal')?.id ?? openSets[0]?.id ?? null;
+  const metas = sets.map((s) => ({ id: s.id, target: s.target, interviewDate: s.interviewDate, status: s.status, pack: !!s.jd, mustQids: s.jd?.must.flatMap((m) => m.qids) ?? [] }));
   const inSet = live.filter((q) => q.setId === current);
   const ready = inSet.filter((q) => q.mark === 'ready').length;
   const graded = inSet.filter((q) => q.flow !== 'reverse').length;
   const opened = openId ? (questions.find((q) => q.id === openId) ?? null) : null;
   const shownView: View = live.length ? view : 'import';
-  const { due, study } = prepQueue(live, sets, now, max);
+  const { due, study } = prepQueue(live, metas, now, max);
 
   return (
     <main className="column">
@@ -86,11 +89,12 @@ export default function PrepView() {
               </button>
             ))}
           </nav>
-          {(shownView === 'flow' || shownView === 'cv' || shownView === 'day') && sets.length > 1 && (
+          {(shownView === 'flow' || shownView === 'cv' || shownView === 'day') && openSets.length > 1 && (
             <div className="mt-3 flex flex-wrap gap-3 text-[14px] print:hidden">
-              {sets.map((s) => (
+              {openSets.map((s) => (
                 <button key={s.id} type="button" onClick={() => setSetId(s.id)} className={s.id === current ? 'text-ink' : 'text-faint hover:text-ink'}>
                   {s.title}
+                  {setStatus(s) === 'paused' && <span className="ml-1 font-mono text-[11px] text-faint">paused</span>}
                 </button>
               ))}
             </div>
@@ -160,8 +164,8 @@ export default function PrepView() {
                 );
               })}
 
-            {shownView === 'mock' && <PrepMockView uid={uid} questions={questions} sets={sets} />}
-            {shownView === 'day' && current && <PrepDayView key={current} uid={uid} questions={questions} setId={current} facts={source?.facts ?? []} />}
+            {shownView === 'mock' && <PrepMockView uid={uid} questions={questions} sets={openSets} />}
+            {shownView === 'day' && current && <PrepDayView key={current} uid={uid} questions={questions} setId={current} sets={sets} facts={source?.facts ?? []} />}
             {shownView === 'import' && <PrepImport uid={uid} questions={questions} sets={sets} />}
           </section>
         </>

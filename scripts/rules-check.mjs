@@ -163,6 +163,13 @@ await expect('owner deletes a prep question', true, () => deleteDoc(mine('prepQu
 const prepSet = { title: 'Rules check', target: 'internal', persona: 'x', interviewDate: '2027-01-05' };
 await expect('owner writes a prep set', true, () => setDoc(mine('prepSets', 'rules-check'), prepSet));
 await expect('owner writes a prep set with a bad target', false, () => setDoc(mine('prepSets', 'rules-check'), { ...prepSet, target: 'both' }));
+const jd = { company: 'Acme', role: 'DevOps Engineer', url: 'https://example.com/job', must: [{ id: 'm1', text: 'AWS', have: 'yes', qids: [], study: null }], brief: ['A bank.'] };
+await expect('owner writes a target pack set', true, () => setDoc(mine('prepSets', 'rules-check'), { ...prepSet, status: 'active', jd }));
+await expect('owner writes a set with a bad status', false, () => setDoc(mine('prepSets', 'rules-check'), { ...prepSet, status: 'done' }));
+await expect('owner writes a pack with an unknown jd key', false, () => setDoc(mine('prepSets', 'rules-check'), { ...prepSet, jd: { ...jd, salary: '1' } }));
+await expect('owner writes a prep question with a drill type', true, () => setDoc(mine('prepQuestions', 'rules-check'), { ...prepQ, drillType: 'cost' }));
+await expect('owner writes a prep question with a bad drill type', false, () => setDoc(mine('prepQuestions', 'rules-check'), { ...prepQ, drillType: 'say-no' }));
+await deleteDoc(mine('prepQuestions', 'rules-check'));
 await expect('owner deletes a prep set', true, () => deleteDoc(mine('prepSets', 'rules-check')));
 // Keep any real imported source: write a test one, then put the old one back.
 const savedSource = await getDoc(mine('prep', 'source'));

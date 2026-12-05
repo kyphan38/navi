@@ -162,6 +162,10 @@ test('audio and short modes change the prompt', () => {
     action: 'answer' as const,
   };
   const audio = buildReviewPrompt({ ...base, audio: true });
+  const withJd = buildReviewPrompt({ ...base, jdMust: ['Kubernetes in production'] });
+  assert.match(withJd, /must-haves \(from the public job description\)/);
+  assert.match(withJd, /Kubernetes in production/);
+  assert.doesNotMatch(buildReviewPrompt(base), /public job description/);
   assert.ok(audio.includes('word for word'));
   assert.ok(audio.includes('IMDSv2'));
   assert.ok(!audio.includes('Set "transcript" to ""'));

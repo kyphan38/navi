@@ -1,10 +1,15 @@
 // Pure seed parser, scanner, diff planner, and blocklist storage for interview prep.
 // No React, Firebase, or Date.now().
 
-import { hashText, prepDiff, scanBlocklist } from '@/lib/prep';
+import { hashText, prepDiff, scanBlocklist, setStatus } from '@/lib/prep';
+import { baseExternalId, realToMove } from '@/lib/prep-day';
 import {
   FLOWS,
+  PREP_DRILLS,
   type CvBullet,
+  type JdMust,
+  type PrepDrill,
+  type PrepJd,
   type Flow,
   type PrepQuestion,
   type PrepSeed,
@@ -12,6 +17,7 @@ import {
   type PrepSource,
   type Probe,
   type SeedQuestion,
+  type SetStatus,
 } from '@/types/prep';
 
 const ID_RE = /^[a-z0-9-]{1,60}$/;
@@ -49,6 +55,38 @@ function parseProbes(v: unknown, qid: string): Probe[] {
     const text = assertString(item.text, `Question ${qid} probe ${i} text`, 300);
     return { level: item.level, text };
   });
+}
+
+const DRILL_SET = new Set<string>(PREP_DRILLS);
+const HAVE = new Set(['yes', 'partial', 'no']);
+
+/** A target pack's job description. Question links are checked after all questions are read. */
+function parseJd(v: unknown, setId: string): PrepJd | null {
+  if (v === undefined || v === null) return null;
+  if (!isRecord(v)) throw new Error(`Set ${setId} jd must be an object.`);
+  const company = assertString(v.company, `Set ${setId} jd company`, 120, true);
+  const role = assertString(v.role, `Set ${setId} jd role`, 200, true);
+  const url = v.url === undefined ? '' : assertString(v.url, `Set ${setId} jd url`, 500);
+  if (url && !/^https?:\/\//.test(url)) throw new Error(`Set ${setId} jd url must start with http:// or https://.`);
+  if (!Array.isArray(v.must)) throw new Error(`Set ${setId} jd must[] must be a list.`);
+  if (v.must.length > 12) throw new Error(`Set ${setId} jd has more than 12 must-haves.`);
+  const ids = new Set<string>();
+  const must: JdMust[] = v.must.map((m, i) => {
+    if (!isRecord(m)) throw new Error(`Set ${setId} must ${i} must be an object.`);
+    const id = typeof m.id === 'string' ? m.id : '';
+    if (!ID_RE.test(id) || ids.has(id)) throw new Error(`Set ${setId} must ${i} has a bad or duplicate id.`);
+    ids.add(id);
+    if (typeof m.have !== 'string' || !HAVE.has(m.have)) throw new Error(`Set ${setId} must ${id} has an invalid have.`);
+    return {
+      id,
+      text: assertString(m.text, `Set ${setId} must ${id} text`, 300, true),
+      have: m.have as JdMust['have'],
+      qids: parseStringList(m.qids, `Set ${setId} must ${id} qids`, 8, 60),
+      study: m.study === undefined || m.study === null ? null : assertString(m.study, `Set ${setId} must ${id} study`, 300),
+    };
+  });
+  const brief = parseStringList(v.brief, `Set ${setId} jd brief`, 8, 300);
+  return { company, role, url, must, brief };
 }
 
 /** Validate and normalize a raw prep seed JSON object. Throws on the first problem. */
@@ -100,7 +138,10 @@ export function parsePrepSeed(json: unknown): PrepSeed {
     } else {
       throw new Error(`Set ${id} has an invalid interviewDate.`);
     }
-    return { id, title, target: item.target, persona, interviewDate };
+    // status is owned by the app, so a seed never sets it.
+    const jd = parseJd(item.jd, id);
+    if (jd && item.target !== 'external') throw new Error(`Set ${id} has a jd but is not external.`);
+    return { id, title, target: item.target, persona, interviewDate, jd };
   });
 
   if (!Array.isArray(json.questions) || json.questions.length === 0) {
@@ -137,6 +178,12 @@ export function parsePrepSeed(json: unknown): PrepSeed {
     const checklist = parseStringList(item.checklist, `Question ${id} checklist`, 12, 300);
     const stories = parseStringList(item.stories, `Question ${id} stories`, 6, 120);
     const probes = parseProbes(item.probes, id);
+    let drillType: PrepDrill | undefined;
+    if (item.drillType !== undefined) {
+      if (typeof item.drillType !== 'string' || !DRILL_SET.has(item.drillType)) throw new Error(`Question ${id} has an unknown drillType.`);
+      if (flow !== 'scenario') throw new Error(`Question ${id} has a drillType but is not a scenario.`);
+      drillType = item.drillType as PrepDrill;
+    }
 
     return {
       id,
@@ -150,8 +197,15 @@ export function parsePrepSeed(json: unknown): PrepSeed {
       checklist,
       stories,
       probes,
+      ...(drillType ? { drillType } : {}),
     };
   });
+
+  for (const set of sets) {
+    for (const m of set.jd?.must ?? []) {
+      for (const qid of m.qids) if (!qIds.has(qid)) throw new Error(`Set ${set.id} must ${m.id} links unknown question ${qid}.`);
+    }
+  }
 
   return { version, cv, facts, blocklist, sets, questions };
 }
@@ -181,7 +235,15 @@ export function scanSeed(seed: PrepSeed, findInternal: (text: string) => string[
 
   for (const item of seed.cv) check(item.id, item.text);
   seed.facts.forEach((fact, i) => check(`fact-${i + 1}`, fact));
-  for (const set of seed.sets) check(set.id, set.persona);
+  for (const set of seed.sets) {
+    check(set.id, `${set.title}\n${set.persona}`);
+    const jd = set.jd;
+    if (!jd) continue;
+    // Job ids in a URL path look like account numbers, so digit runs are masked. The URL is never sent to Gemini.
+    check(set.id, `${jd.company}\n${jd.role}\n${jd.url.replace(/\d+/g, '0')}`);
+    for (const m of jd.must) check(`${set.id}/${m.id}`, `${m.text}\n${m.study ?? ''}`);
+    jd.brief.forEach((b) => check(set.id, b));
+  }
 
   for (const q of seed.questions) {
     check(q.id, q.text);
@@ -209,7 +271,40 @@ function seedContent(q: SeedQuestion, order: number) {
     checklist: [...(q.checklist ?? [])],
     stories: [...(q.stories ?? [])],
     probes: (q.probes ?? []).map((p) => ({ level: p.level, text: p.text })),
+    ...(q.drillType ? { drillType: q.drillType } : {}),
   };
+}
+
+type SetClose = { id: string; baseId: string | null; moveReal: string[] };
+
+/**
+ * Set status on import (PLAN-prep.md 9b, T2 and T5). The app owns status, so existing sets keep theirs.
+ * A new pack starts active only when no other pack is active. A set missing from the seed is closed,
+ * and its real-interview questions move to the base external set (owner decision Q3).
+ */
+export function planSetStatus(
+  seedSets: (PrepSet & { id: string })[],
+  existingSets: (PrepSet & { id: string })[],
+  questions: (PrepQuestion & { id: string })[],
+): { status: Record<string, SetStatus>; close: SetClose[] } {
+  const existingIds = new Set(existingSets.map((s) => s.id));
+  const seedIds = new Set(seedSets.map((s) => s.id));
+  let packActive = existingSets.some((s) => seedIds.has(s.id) && s.jd && setStatus(s) === 'active');
+  const status: Record<string, SetStatus> = {};
+  for (const s of seedSets) {
+    if (existingIds.has(s.id)) continue;
+    if (!s.jd) status[s.id] = 'active';
+    else {
+      status[s.id] = packActive ? 'paused' : 'active';
+      packActive = true;
+    }
+  }
+  const baseId = baseExternalId(seedSets.map((s) => ({ ...s, status: status[s.id] ?? existingSets.find((e) => e.id === s.id)?.status })));
+  const close = existingSets
+    .filter((s) => !seedIds.has(s.id) && setStatus(s) !== 'closed')
+    // Only external sets hand their real questions to the base external set.
+    .map((s) => ({ id: s.id, baseId, moveReal: baseId && s.target === 'external' ? realToMove(questions, s.id) : [] }));
+  return { status, close };
 }
 
 /** Build the Firestore write plan for importing a seed over existing questions. */
@@ -217,9 +312,11 @@ export function planImport(
   seed: PrepSeed,
   existing: (PrepQuestion & { id: string })[],
   now: number,
+  existingSets: (PrepSet & { id: string })[] = [],
 ): {
   source: PrepSource;
   sets: (PrepSet & { id: string })[];
+  setPlan: { status: Record<string, SetStatus>; close: SetClose[] };
   create: (PrepQuestion & { id: string })[];
   update: { id: string; patch: Partial<PrepQuestion> }[];
   counts: { add: number; stale: number; retire: number; revive: number; keep: number };
@@ -246,6 +343,7 @@ export function planImport(
     target: s.target,
     persona: s.persona,
     interviewDate: s.interviewDate,
+    jd: s.jd ?? null,
   }));
 
   // 0-based order per set + flow in seed order.
@@ -330,6 +428,7 @@ export function planImport(
   return {
     source,
     sets,
+    setPlan: planSetStatus(sets, existingSets, existing),
     create,
     update,
     counts: {

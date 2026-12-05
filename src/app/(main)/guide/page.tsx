@@ -151,6 +151,9 @@ const BLOCKS: Block[] = [
       'warm-up: about 15 minutes on the morning of the interview. Your intro, 3 stories you already practised, 2 questions to ask back, then the cheat sheet. Say each one out loud. Nothing is reviewed or saved, and there are no new questions.',
       'cheat sheet: your facts, stories, each question with its keywords (or the first checklist points), the weak questions and the questions to ask back. print shows only the sheet.',
       'after the interview: add the questions they really asked. They join the set as normal questions to practise. Questions you or a mock added can be retired from the question card.',
+      'Target packs: one set per job you apply to, made outside the app from the job description and your facts, then imported with the seed. day shows the company, the job needs (each must-have with your best mark, gaps and what to study) and the company brief on the cheat sheet.',
+      'Only one pack is active at a time. Today keeps about 70% internal, 20% the active pack and 10% other outside questions. In the last week before an interview, the sooner one gets 60%. activate a pack to switch: the other pack pauses. close a pack when you are done: its real interview questions move to your outside set.',
+      'A scenario question in a pack can open a matching drill (cost, trade-off, security review and more), not only an incident.',
     ],
   },
   {

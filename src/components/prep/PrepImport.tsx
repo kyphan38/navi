@@ -3,8 +3,9 @@
 import { useState } from 'react';
 
 import { findInternalData } from '@/lib/internal-data';
+import { setStatus } from '@/lib/prep';
 import { parsePrepSeed, planImport, saveBlocklist, scanSeed } from '@/lib/prep-import';
-import { applyImport, setPrepInterviewDate, type PrepQuestionDoc, type PrepSetDoc } from '@/lib/repo-prep';
+import { applyImport, setPrepInterviewDate, setSetStatuses, type PrepQuestionDoc, type PrepSetDoc } from '@/lib/repo-prep';
 import type { PrepSeed } from '@/types/prep';
 
 type Plan = ReturnType<typeof planImport>;
@@ -28,7 +29,7 @@ export default function PrepImport({ uid, questions, sets }: { uid: string; ques
       const found = scanSeed(parsed, findInternalData);
       setHits(found);
       setSeed(parsed);
-      if (!found.length) setPlan(planImport(parsed, questions, Date.now()));
+      if (!found.length) setPlan(planImport(parsed, questions, Date.now(), sets));
     } catch (err) {
       setMsg(err instanceof SyntaxError ? 'Not a JSON file.' : err instanceof Error ? err.message : 'Could not read the file.');
     }
@@ -52,6 +53,9 @@ export default function PrepImport({ uid, questions, sets }: { uid: string; ques
   };
 
   const c = plan?.counts;
+  // Closed sets leave every list; here they can only be reopened, as paused (one active pack).
+  const open = sets.filter((s) => setStatus(s) !== 'closed');
+  const closed = sets.filter((s) => setStatus(s) === 'closed');
   return (
     <section className="mt-8 text-[15px]">
       <label className="block">
@@ -77,6 +81,7 @@ export default function PrepImport({ uid, questions, sets }: { uid: string; ques
         <div className="mt-3 flex flex-wrap items-center gap-4 text-[14px]">
           <span className="text-muted">
             {c.add} new · {c.stale} changed CV · {c.retire} removed · {c.revive} back · {c.keep} same
+            {plan.setPlan.close.length > 0 && ` · closes ${plan.setPlan.close.map((x) => x.id).join(', ')}`}
           </span>
           <button type="button" disabled={busy} onClick={() => void run()} className="rounded-md bg-ink px-4 py-1.5 text-bg disabled:opacity-30">
             import
@@ -85,11 +90,11 @@ export default function PrepImport({ uid, questions, sets }: { uid: string; ques
       )}
       {msg && <p className="mt-3 text-[14px] text-muted">{msg}</p>}
 
-      {sets.length > 0 && (
+      {open.length > 0 && (
         <div className="mt-8">
           <h2 className="mb-3 font-mono text-[12px] tracking-[0.12em] text-faint">interview dates</h2>
           <ul className="space-y-2">
-            {sets.map((s) => (
+            {open.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-3">
                 <span className="text-ink">{s.title}</span>
                 <input
@@ -99,6 +104,26 @@ export default function PrepImport({ uid, questions, sets }: { uid: string; ques
                   aria-label={`Interview date for ${s.title}`}
                   className="rounded-md border border-line bg-surface px-2 py-1 text-[14px] text-ink"
                 />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {closed.length > 0 && (
+        <div className="mt-8">
+          <h2 className="mb-3 font-mono text-[12px] tracking-[0.12em] text-faint">closed</h2>
+          <ul className="space-y-2">
+            {closed.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center gap-3">
+                <span className="text-muted">{s.title}</span>
+                <button
+                  type="button"
+                  onClick={() => void setSetStatuses(uid, [{ id: s.id, status: 'paused' }]).catch(() => setMsg('Could not save.'))}
+                  className="font-mono text-[12px] text-faint hover:text-ink"
+                >
+                  reopen
+                </button>
               </li>
             ))}
           </ul>

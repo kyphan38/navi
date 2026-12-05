@@ -98,6 +98,7 @@ export type PrepPromptInput = {
   action: PrepAction;
   audio?: boolean; // the last answer is an audio part after this prompt
   short?: boolean; // the 30-second headline version of a cv answer
+  jdMust?: string[]; // target pack: must-haves of the public job description this question is for
 };
 
 /** Seconds for the headline version of a cv answer (section 4: two lengths). */
@@ -183,6 +184,7 @@ export function buildReviewPrompt(input: PrepPromptInput): string {
     question: q,
     cvLine,
     facts,
+    jdMust,
     turns,
     previous,
     debate,
@@ -210,7 +212,7 @@ Planned follow-ups: ${q.probes.length ? q.probes.map((p) => `[L${p.level}] ${p.t
 ${q.stories.length ? `Stories that fit: ${q.stories.join("; ")}\n` : ""}${cvLine ? `The CV line this question is about: ${cvLine}\n` : ""}${q.context ? `Extra context from the candidate: ${q.context}\n` : ""}${q.pinned?.length ? `Pinned keywords: ${q.pinned.join(", ")}\n` : ""}
 Boundary facts (the only true facts about the candidate's work; anything beyond them is a claim to check):
 ${list(facts)}
-
+${jdMust?.length ? `\nThis is practice for one job. Its must-haves (from the public job description):\n${list(jdMust)}\nWhen the answer could show one of them and does not, say so in fix. Never let it claim a must-have the facts do not show: an honest gap with a good approach is fine.\n` : ""}
 ${previous ? `Last try on this question missed:\n${list(previous.misses)}\nand was told to fix:\n${list(previous.fix)}\n` : ""}The practice so far:
 ${transcript(turns)}
 

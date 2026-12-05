@@ -127,6 +127,7 @@ async function review(
     question: ctx.q,
     cvLine: ctx.cvLine,
     facts: ctx.facts,
+    jdMust: ctx.jdMust,
     turns: step.turns,
     previous: step.prevReview
       ? { misses: step.prevReview.misses, fix: step.prevReview.fix }
@@ -313,7 +314,7 @@ export const prepEnrich = onCall(OPTS, async (req) => {
     throw new HttpsError("invalid-argument", "Bad question id");
   const ctx = await loadContext(uid, qid);
   if (ctx.q.intent) return { ok: true };
-  const found = findInternalData(ctx.q.text);
+  const found = findInternalData(`${ctx.q.text}\n${ctx.persona}`);
   if (found.length)
     throw new HttpsError(
       "invalid-argument",

@@ -1,7 +1,7 @@
 // Pure logic for interview day (PLAN-prep.md P3). No React, Firebase, or Date.now().
 
-import { sortFlow } from '@/lib/prep';
-import { FLOWS, type Flow, type Mark, type PrepQuestion } from '@/types/prep';
+import { setStatus, sortFlow } from '@/lib/prep';
+import { FLOWS, type Flow, type JdMust, type Mark, type PrepJd, type PrepQuestion, type SetStatus } from '@/types/prep';
 
 export type DayQuestion = Pick<
   PrepQuestion,
@@ -37,6 +37,7 @@ export type ReadyRow = {
 };
 
 const STORY_MARK_RANK: Record<Mark, number> = { ready: 0, almost: 1, 'not-yet': 2, none: 3 };
+const COVERAGE_MARK_RANK: Record<Mark, number> = { none: 0, 'not-yet': 1, almost: 2, ready: 3 };
 const STORY_FLOWS = new Set<Flow>(['behavioral', 'cv']);
 
 function forSet(questions: DayQuestion[], setId: string): DayQuestion[] {
@@ -151,4 +152,64 @@ export function readiness(questions: DayQuestion[], setId: string): ReadyRow[] {
   if (rows.length === 0) return [];
   rows.push(all);
   return rows;
+}
+
+export type CoverageRow = {
+  id: string;
+  text: string;
+  have: JdMust['have'];
+  study: string | null;
+  qids: string[];
+  best: Mark | null;
+};
+
+/** Summarize question coverage and best mark for each JD must-have item. */
+export function jdCoverage(jd: PrepJd | null | undefined, questions: DayQuestion[]): CoverageRow[] {
+  if (!jd) return [];
+  const activeById = new Map(questions.filter((q) => q.status !== 'retired').map((q) => [q.id, q]));
+  return jd.must.map((m) => {
+    const qids = m.qids.filter((id) => activeById.has(id));
+    let best: Mark | null = null;
+    for (const id of qids) {
+      const mark = activeById.get(id)!.mark;
+      if (best === null || COVERAGE_MARK_RANK[mark] > COVERAGE_MARK_RANK[best]) best = mark;
+    }
+    return { id: m.id, text: m.text, have: m.have, study: m.study, qids, best };
+  });
+}
+
+/** Return status patches to activate one target pack and pause other active packs. */
+export function activatePack(
+  sets: { id: string; status?: SetStatus; jd?: PrepJd | null }[],
+  id: string,
+): { id: string; status: SetStatus }[] {
+  const target = sets.find((s) => s.id === id);
+  if (!target) return [];
+
+  const changes: { id: string; status: SetStatus }[] = [];
+  if (setStatus(target) !== 'active') changes.push({ id: target.id, status: 'active' });
+  for (const s of sets) {
+    if (s.id !== id && s.jd != null && setStatus(s) === 'active') {
+      changes.push({ id: s.id, status: 'paused' });
+    }
+  }
+  return changes;
+}
+
+/** Return ids of non-retired real-interview questions in a pack to move on close. */
+export function realToMove(
+  questions: { id: string; setId: string; origin: string; status: string }[],
+  packId: string,
+): string[] {
+  return questions
+    .filter((q) => q.setId === packId && q.origin === 'real' && q.status !== 'retired')
+    .map((q) => q.id);
+}
+
+/** Find the first non-closed base external set (no jd). */
+export function baseExternalId(
+  sets: { id: string; target: string; jd?: PrepJd | null; status?: SetStatus }[],
+): string | null {
+  const found = sets.find((s) => s.target === 'external' && s.jd == null && setStatus(s) !== 'closed');
+  return found ? found.id : null;
 }

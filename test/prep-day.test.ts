@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cheatSheet, planWarmup, readiness, SHEET_STEP_TEXT, type DayQuestion } from '@/lib/prep-day';
+import {
+  activatePack,
+  baseExternalId,
+  cheatSheet,
+  jdCoverage,
+  planWarmup,
+  readiness,
+  realToMove,
+  SHEET_STEP_TEXT,
+  type DayQuestion,
+} from '@/lib/prep-day';
+import type { PrepJd } from '@/types/prep';
 
 function makeQuestion(id: string, overrides: Partial<DayQuestion> = {}): DayQuestion {
   return {
@@ -215,4 +226,80 @@ test('readiness returns empty array when no non-reverse questions remain', () =>
   ];
   assert.deepEqual(readiness(qs, 'int'), []);
   assert.deepEqual(readiness([], 'int'), []);
+});
+
+test('jdCoverage returns [] for null/undefined, filters retired/missing qids, and picks best mark', () => {
+  assert.deepEqual(jdCoverage(null, []), []);
+  assert.deepEqual(jdCoverage(undefined, []), []);
+
+  const jd: PrepJd = {
+    company: 'Acme',
+    role: 'SRE',
+    url: 'https://example.com',
+    brief: [],
+    must: [
+      { id: 'm1', text: 'K8s', have: 'yes', qids: ['q-missing', 'q-ny', 'q-almost', 'q-retired'], study: null },
+      { id: 'm2', text: 'TF', have: 'partial', qids: ['q-base-ready', 'q-none'], study: 'Read docs' },
+      { id: 'm3', text: 'Go', have: 'no', qids: ['q-retired', 'q-missing'], study: 'Practice' },
+    ],
+  };
+  const qs: DayQuestion[] = [
+    makeQuestion('q-ny', { setId: 'pack-1', mark: 'not-yet' }),
+    makeQuestion('q-almost', { setId: 'pack-1', mark: 'almost' }),
+    makeQuestion('q-retired', { setId: 'pack-1', mark: 'ready', status: 'retired' }),
+    makeQuestion('q-base-ready', { setId: 'ext-base', mark: 'ready' }),
+    makeQuestion('q-none', { setId: 'pack-1', mark: 'none' }),
+  ];
+
+  assert.deepEqual(jdCoverage(jd, qs), [
+    { id: 'm1', text: 'K8s', have: 'yes', study: null, qids: ['q-ny', 'q-almost'], best: 'almost' },
+    { id: 'm2', text: 'TF', have: 'partial', study: 'Read docs', qids: ['q-base-ready', 'q-none'], best: 'ready' },
+    { id: 'm3', text: 'Go', have: 'no', study: 'Practice', qids: [], best: null },
+  ]);
+});
+
+test('activatePack activates target pack, pauses other active packs, and leaves non-pack sets alone', () => {
+  const jd: PrepJd = { company: 'Acme', role: 'SRE', url: '', must: [], brief: [] };
+  const sets = [
+    { id: 'int', status: 'active' as const, jd: null },
+    { id: 'ext-base', jd: undefined },
+    { id: 'pack-1', status: 'active' as const, jd },
+    { id: 'pack-2', status: 'paused' as const, jd },
+    { id: 'pack-3', status: 'closed' as const, jd },
+    { id: 'pack-implicit', jd },
+  ];
+
+  assert.deepEqual(activatePack(sets, 'unknown'), []);
+  assert.deepEqual(activatePack(sets, 'pack-2'), [
+    { id: 'pack-2', status: 'active' },
+    { id: 'pack-1', status: 'paused' },
+    { id: 'pack-implicit', status: 'paused' },
+  ]);
+  assert.deepEqual(activatePack(sets, 'pack-1'), [{ id: 'pack-implicit', status: 'paused' }]);
+});
+
+test('realToMove returns non-retired real question ids in the given pack', () => {
+  const qs = [
+    { id: 'r1', setId: 'p1', origin: 'real', status: 'active' },
+    { id: 'r2', setId: 'p1', origin: 'real', status: 'stale' },
+    { id: 'r-ret', setId: 'p1', origin: 'real', status: 'retired' },
+    { id: 'seed-1', setId: 'p1', origin: 'seed', status: 'active' },
+    { id: 'other-pack', setId: 'p2', origin: 'real', status: 'active' },
+  ];
+  assert.deepEqual(realToMove(qs, 'p1'), ['r1', 'r2']);
+});
+
+test('baseExternalId finds first non-closed external set without jd', () => {
+  const jd: PrepJd = { company: 'Acme', role: 'SRE', url: '', must: [], brief: [] };
+  assert.equal(
+    baseExternalId([
+      { id: 'int', target: 'internal', jd: null },
+      { id: 'pack', target: 'external', jd, status: 'active' },
+      { id: 'ext-closed', target: 'external', jd: null, status: 'closed' },
+      { id: 'ext-base', target: 'external', jd: null, status: 'paused' },
+      { id: 'ext-base-2', target: 'external' },
+    ]),
+    'ext-base',
+  );
+  assert.equal(baseExternalId([{ id: 'pack', target: 'external', jd }]), null);
 });

@@ -13,12 +13,26 @@ export type CvBullet = { id: string; section: string; text: string; hash: string
 /** users/{uid}/prep/source: one doc for every set. */
 export type PrepSource = { version: string; cv: CvBullet[]; facts: string[]; importedAt: number };
 
-/** users/{uid}/prepSets/{setId} */
+/** Drill types a scenario question can run as (PLAN-prep.md 9b, T7). */
+export const PREP_DRILLS = ['incident', 'cost', 'tradeoff', 'security-review', 'failure-mode', 'capacity', 'war-room', 'logs'] as const;
+export type PrepDrill = (typeof PREP_DRILLS)[number];
+
+export type SetStatus = 'active' | 'paused' | 'closed';
+
+/** One must-have of a job description. `qids` link pack or base questions; their marks show coverage. */
+export type JdMust = { id: string; text: string; have: 'yes' | 'partial' | 'no'; qids: string[]; study: string | null };
+
+/** The job a target pack prepares for. Public text only: no internal notes. */
+export type PrepJd = { company: string; role: string; url: string; must: JdMust[]; brief: string[] };
+
+/** users/{uid}/prepSets/{setId}. `status` and `jd` are optional on older docs: read with setStatus / `jd ?? null`. */
 export type PrepSet = {
   title: string;
   target: 'internal' | 'external';
   persona: string;
   interviewDate: string | null; // day id, "2027-01-05"
+  status?: SetStatus; // owned by the app, like interviewDate
+  jd?: PrepJd | null; // set only on a target pack
 };
 
 /** users/{uid}/prepQuestions/{qid}. The id is the stable slug from the seed. */
@@ -48,6 +62,7 @@ export type PrepQuestion = {
   nextAt: number | null;
   lastReadyDay: string | null;
   readyStep: 0 | 1 | 2;
+  drillType?: PrepDrill; // scenario only; incident when missing
 };
 
 export type PrepReview = {
@@ -105,6 +120,7 @@ export type SeedQuestion = {
   checklist?: string[];
   probes?: Probe[];
   stories?: string[];
+  drillType?: PrepDrill;
 };
 export type PrepSeed = {
   version: string;

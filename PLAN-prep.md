@@ -363,6 +363,12 @@ mức >= NAB). Khi rảnh: luyện theo **JD thật** của công ty định app
 
 AGY design review (gemini-4-neon-high, 2 vòng): approve.
 
+**Trạng thái P4a (2026-12-05): xong, đã commit, chưa push, chưa deploy.** AGY code review (gemini-4-neon-high, 2 vòng):
+approve sau khi sửa 10 điểm. Thêm so với thiết kế: tab import có danh sách `closed` với nút `reopen` (về `paused`);
+gói ở tuần cuối khi không còn internal active: gói 0.9, `external-devops` 0.1. URL job: chỉ http(s), số trong URL
+không bị coi là số tài khoản. `~/ws/cv/build-seed.mjs` tự kiểm blocklist và schema của gói.
+Deploy cần: push, `npm run rules` + deploy rules, deploy functions (từng hàm nếu hết quota CPU).
+
 ### P4b (chỉ khi đã có lịch phỏng vấn ngoài)
 
 Mock theo **vòng**: screen (opening, motivation, cv 30 s: cần `short` trong `PrepMockView`), tech (sre-core, scenario,

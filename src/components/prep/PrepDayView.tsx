@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 
 import { mmss } from '@/components/prep/AnswerBox';
 import { speak } from '@/components/prep/PrepCard';
+import PrepPack from '@/components/prep/PrepPack';
 import { dayOf } from '@/lib/day';
 import { findInternalData } from '@/lib/internal-data';
 import { sendBlockers } from '@/lib/prep';
 import { cheatSheet, planWarmup, readiness, type WarmStep } from '@/lib/prep-day';
 import { loadBlocklist } from '@/lib/prep-import';
-import { addRealQuestion, revealPrepQuestions, type PrepQuestionDoc } from '@/lib/repo-prep';
+import { addRealQuestion, revealPrepQuestions, type PrepQuestionDoc, type PrepSetDoc } from '@/lib/repo-prep';
 import { FLOWS, type Flow } from '@/types/prep';
 
 const BTN = 'rounded-md border border-line px-3 py-1 text-[14px] text-ink hover:border-line-strong disabled:opacity-30';
@@ -180,8 +181,10 @@ function RealLog({ uid, setId, questions }: { uid: string; setId: string; questi
  * Interview day: readiness by group, the morning warm-up, a printable cheat sheet and a log
  * for questions from the real interview. Only the cheat sheet prints.
  */
-export default function PrepDayView({ uid, questions, setId, facts }: { uid: string; questions: PrepQuestionDoc[]; setId: string; facts: string[] }) {
+export default function PrepDayView({ uid, questions, setId, sets, facts }: { uid: string; questions: PrepQuestionDoc[]; setId: string; sets: PrepSetDoc[]; facts: string[] }) {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const set = sets.find((s) => s.id === setId);
+  const jd = set?.jd ?? null;
   const sheet = cheatSheet(questions, setId, facts);
   const steps = planWarmup(questions, setId);
 
@@ -196,6 +199,7 @@ export default function PrepDayView({ uid, questions, setId, facts }: { uid: str
 
   return (
     <div className="text-[15px]">
+      {set && <PrepPack uid={uid} set={set} sets={sets} questions={questions} />}
       <div className="print:hidden">
         <Title>ready</Title>
         <Board questions={questions} setId={setId} />
@@ -216,6 +220,18 @@ export default function PrepDayView({ uid, questions, setId, facts }: { uid: str
 
       {sheetOpen && (
         <div className="mt-4 text-[14px] print:mt-0 print:text-[11px]">
+          {jd && (
+            <>
+              <h3 className="mt-4 break-after-avoid font-mono text-[12px] text-faint print:text-[10px]">
+                {jd.company} · {jd.role}
+              </h3>
+              <ul className="list-disc pl-5 text-muted">
+                {jd.brief.map((b, i) => (
+                  <li key={i}>{b}</li>
+                ))}
+              </ul>
+            </>
+          )}
           {sheet.facts.length > 0 && (
             <>
               <h3 className="mt-4 break-after-avoid font-mono text-[12px] text-faint print:text-[10px]">facts</h3>

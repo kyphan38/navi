@@ -1,7 +1,7 @@
 // Pure logic for interview prep (PLAN-prep.md). No React, Firebase, or Date.now().
 
 import { dayOf, diffDays } from '@/lib/day';
-import { FLOWS, type Flow, type Mark, type PrepQuestion, type Verdict } from '@/types/prep';
+import { FLOWS, type Flow, type Mark, type PrepQuestion, type SetStatus, type Verdict } from '@/types/prep';
 
 /** Milliseconds in one 24-hour day. */
 export const DAY = 86_400_000;
@@ -172,24 +172,68 @@ export function applyVerdict(
   return { mark, readyStep, lastReadyDay, nextAt: now + interval * DAY, lastAt: now, tries: q.tries + 1 };
 }
 
-export type PrepSetMeta = { id: string; target: 'internal' | 'external'; interviewDate: string | null };
+/** Return the effective status of a prep set, defaulting older docs to active. */
+export function setStatus(s: { status?: SetStatus }): SetStatus {
+  return s.status ?? 'active';
+}
 
-/** Compute normalized queue weights across internal and external interview sets. */
+export type PrepSetMeta = {
+  id: string;
+  target: 'internal' | 'external';
+  interviewDate: string | null;
+  status?: SetStatus;
+  pack?: boolean;
+  mustQids?: string[];
+};
+
+function daysInFinalWeek(today: string, date: string | null): number | null {
+  if (date === null) return null;
+  const d = diffDays(today, date);
+  return d >= 0 && d <= 7 ? d : null;
+}
+
+/** Compute normalized queue weights across internal, base external, and target pack sets. */
 export function setWeights(sets: PrepSetMeta[], today: string): Record<string, number> {
   if (sets.length === 0) return {};
   const weights: Record<string, number> = Object.fromEntries(sets.map((s) => [s.id, 0]));
-  const internal = sets.filter((s) => s.target === 'internal');
-  const external = sets.filter((s) => s.target === 'external');
+  const active = sets.filter((s) => setStatus(s) === 'active');
+
+  const internal = active.filter((s) => s.target === 'internal');
   const datedInternal = internal.filter((s) => s.interviewDate !== null);
   const allDatedPast = datedInternal.length > 0 && datedInternal.every((s) => diffDays(today, s.interviewDate!) < 0);
   const activeInternal = allDatedPast ? internal.filter((s) => s.interviewDate === null) : internal;
+
+  const external = active.filter((s) => s.target === 'external');
+  const packs = external.filter((s) => s.pack === true);
+  const base = external.filter((s) => !s.pack);
+
+  const assignExternal = (share: number) => {
+    if (packs.length > 0 && base.length > 0) {
+      for (const s of packs) weights[s.id] = (share * 2) / 3 / packs.length;
+      for (const s of base) weights[s.id] = share / 3 / base.length;
+    } else if (packs.length > 0) {
+      for (const s of packs) weights[s.id] = share / packs.length;
+    } else if (base.length > 0) {
+      for (const s of base) weights[s.id] = share / base.length;
+    }
+  };
 
   if (activeInternal.length === 0 && external.length === 0) {
     for (const s of internal) weights[s.id] = 1 / internal.length;
     return weights;
   }
   if (activeInternal.length === 0) {
-    for (const s of external) weights[s.id] = 1 / external.length;
+    // A pack in its final week takes most of Today, like internal does in its final week.
+    const finals = packs.filter((s) => daysInFinalWeek(today, s.interviewDate) !== null);
+    if (finals.length > 0) {
+      const soonest = Math.min(...finals.map((s) => daysInFinalWeek(today, s.interviewDate)!));
+      const first = finals.filter((s) => daysInFinalWeek(today, s.interviewDate) === soonest);
+      const share = base.length > 0 ? 0.9 : 1;
+      for (const s of first) weights[s.id] = share / first.length;
+      for (const s of base) weights[s.id] = 0.1 / base.length;
+      return weights;
+    }
+    assignExternal(1);
     return weights;
   }
   if (external.length === 0) {
@@ -197,13 +241,41 @@ export function setWeights(sets: PrepSetMeta[], today: string): Record<string, n
     return weights;
   }
 
-  const finalWeek = datedInternal.some((s) => {
-    const d = diffDays(today, s.interviewDate!);
-    return d >= 0 && d <= 7;
-  });
-  const internalShare = finalWeek ? 0.9 : 0.7;
-  for (const s of activeInternal) weights[s.id] = internalShare / activeInternal.length;
-  for (const s of external) weights[s.id] = (1 - internalShare) / external.length;
+  let internalFinal: number | null = null;
+  for (const s of activeInternal) {
+    const d = daysInFinalWeek(today, s.interviewDate);
+    if (d !== null && (internalFinal === null || d < internalFinal)) internalFinal = d;
+  }
+
+  let packFinal: number | null = null;
+  let finalPacks: PrepSetMeta[] = [];
+  for (const s of packs) {
+    const d = daysInFinalWeek(today, s.interviewDate);
+    if (d === null) continue;
+    if (packFinal === null || d < packFinal) {
+      packFinal = d;
+      finalPacks = [s];
+    } else if (d === packFinal) {
+      finalPacks.push(s);
+    }
+  }
+
+  if (internalFinal === null && packFinal === null) {
+    for (const s of activeInternal) weights[s.id] = 0.7 / activeInternal.length;
+    assignExternal(0.3);
+  } else if (internalFinal !== null && packFinal === null) {
+    for (const s of activeInternal) weights[s.id] = 0.9 / activeInternal.length;
+    assignExternal(0.1);
+  } else if (internalFinal === null && packFinal !== null) {
+    for (const s of activeInternal) weights[s.id] = 0.4 / activeInternal.length;
+    for (const s of finalPacks) weights[s.id] = 0.6 / finalPacks.length;
+  } else if (internalFinal! <= packFinal!) {
+    for (const s of activeInternal) weights[s.id] = 0.6 / activeInternal.length;
+    for (const s of finalPacks) weights[s.id] = 0.4 / finalPacks.length;
+  } else {
+    for (const s of activeInternal) weights[s.id] = 0.4 / activeInternal.length;
+    for (const s of finalPacks) weights[s.id] = 0.6 / finalPacks.length;
+  }
   return weights;
 }
 
@@ -222,17 +294,18 @@ export function prepQueue(
 
   for (const q of questions) {
     if (q.status === 'retired' || q.flow === 'reverse') continue;
+    if ((weights[q.setId] ?? 0) <= 0) continue;
     if (q.studyNote !== null && q.studiedAt === null) {
       studyRaw.push(q);
       continue;
     }
     if (q.mark !== 'none' && (q.nextAt === null || q.nextAt > now)) continue;
-    if ((weights[q.setId] ?? 0) <= 0) continue;
 
     const set = setMap.get(q.setId);
     if (set?.interviewDate) {
       const daysLeft = diffDays(today, set.interviewDate);
-      if (daysLeft >= 0 && daysLeft <= 5 && !LAST_FIVE_FLOWS.has(q.flow) && q.mark !== 'almost') continue;
+      const isMust = set.mustQids?.includes(q.id) ?? false;
+      if (daysLeft >= 0 && daysLeft <= 5 && !LAST_FIVE_FLOWS.has(q.flow) && q.mark !== 'almost' && !isMust) continue;
     }
 
     const list = bySet.get(q.setId) ?? [];

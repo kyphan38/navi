@@ -238,8 +238,8 @@ export default function PrepCard({ uid, q, onClose }: { uid: string; q: PrepQues
           {drill.busy ? (
             <Waiting word="preparing" />
           ) : (
-            <button type="button" className={BTN} onClick={() => void drill.start('incident', 'medium', q.text.slice(0, 200), undefined, undefined, undefined, q.id)}>
-              practice as incident drill
+            <button type="button" className={BTN} onClick={() => void drill.start(q.drillType ?? 'incident', 'medium', q.text.slice(0, 200), undefined, undefined, undefined, q.id)}>
+              practice as {(q.drillType ?? 'incident').replaceAll('-', ' ')} drill
             </button>
           )}
           {drill.error && <span className="ml-3 text-muted">{drill.error}</span>}
