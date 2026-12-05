@@ -179,6 +179,12 @@ await expect('owner writes a valid prep source', true, () =>
 if (savedSource.exists()) await setDoc(mine('prep', 'source'), savedSource.data());
 else await deleteDoc(mine('prep', 'source'));
 await expect('owner writes prep source under another id', false, () => setDoc(mine('prep', 'other'), { version: '1', cv: [], facts: [], importedAt: 1 }));
+const savedSettings = await getDoc(mine('prep', 'settings'));
+await expect('owner writes prep settings', true, () => setDoc(mine('prep', 'settings'), { internalShare: 80 }));
+await expect('owner writes prep settings with share 85', false, () => setDoc(mine('prep', 'settings'), { internalShare: 85 }));
+await expect('owner writes prep settings with an extra key', false, () => setDoc(mine('prep', 'settings'), { internalShare: 80, x: 1 }));
+if (savedSettings.exists()) await setDoc(mine('prep', 'settings'), savedSettings.data());
+else await deleteDoc(mine('prep', 'settings'));
 await expect('owner writes prep source with a blocklist', false, () => setDoc(mine('prep', 'source'), { version: '1', cv: [], facts: [], importedAt: 1, blocklist: [] }));
 await expect('owner writes a prep attempt', false, () => setDoc(mine('prepAttempts', 'x'), { qid: 'x' }));
 await expect('owner reads prep attempts', true, () => getDoc(mine('prepAttempts', 'x')));

@@ -204,6 +204,11 @@ service cloud.firestore {
     function optDay(v) {
       return v == null || (v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
     }
+    function validPrepSettings(d) {
+      return d.keys().hasOnly(['internalShare'])
+        && d.internalShare in [50, 60, 70, 80, 90];
+    }
+
     function validPrepSource(d) {
       return d.keys().hasOnly(['version','cv','facts','importedAt'])
         && str(d.version, 40)
@@ -301,7 +306,9 @@ service cloud.firestore {
     // Interview prep. Attempts and mocks are written only by Functions.
     match /users/{uid}/prep/{id} {
       allow read, delete: if isOwner(uid);
-      allow create, update: if isOwner(uid) && id == 'source' && validPrepSource(request.resource.data);
+      allow create, update: if isOwner(uid)
+        && ((id == 'source' && validPrepSource(request.resource.data))
+          || (id == 'settings' && validPrepSettings(request.resource.data)));
     }
     match /users/{uid}/prepSets/{id} {
       allow read, delete: if isOwner(uid);

@@ -20,7 +20,7 @@ import {
 
 import { getDb } from '@/lib/firebase-client';
 import type { planImport } from '@/lib/prep-import';
-import type { Flow, PrepAttempt, PrepMock, PrepQuestion, PrepSet, PrepSource, SetStatus } from '@/types/prep';
+import type { Flow, PrepAttempt, PrepMock, PrepQuestion, PrepSet, PrepSettings, PrepSource, SetStatus } from '@/types/prep';
 
 const warn = (what: string) => (err: unknown) => console.warn(`[repo] ${what}`, err);
 
@@ -52,6 +52,20 @@ export function watchPrepSets(uid: string, cb: (items: PrepSetDoc[]) => void): (
     (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...(d.data() as PrepSet) }))),
     warn('prep sets'),
   );
+}
+
+const settingsRef = (uid: string) => doc(getDb(), 'users', uid, 'prep', 'settings');
+
+export function watchPrepSettings(uid: string, cb: (settings: PrepSettings | null) => void): () => void {
+  return onSnapshot(
+    settingsRef(uid),
+    (snap) => cb(snap.exists() ? (snap.data() as PrepSettings) : null),
+    warn('prep settings'),
+  );
+}
+
+export function setInternalShare(uid: string, percent: number): Promise<void> {
+  return setDoc(settingsRef(uid), { internalShare: percent });
 }
 
 export function watchPrepSource(uid: string, cb: (source: PrepSource | null) => void): () => void {

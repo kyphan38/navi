@@ -192,8 +192,15 @@ function daysInFinalWeek(today: string, date: string | null): number | null {
   return d >= 0 && d <= 7 ? d : null;
 }
 
+/** The owner's default split when both internal and external are active and no interview is close. */
+export const DEFAULT_INTERNAL_SHARE = 0.8;
+/** Choices for the internal share, in percent. */
+export const INTERNAL_SHARES = [50, 60, 70, 80, 90] as const;
+/** At most this many questions of one flow per set in today's queue, so the day mixes topics. */
+const PER_FLOW = 2;
+
 /** Compute normalized queue weights across internal, base external, and target pack sets. */
-export function setWeights(sets: PrepSetMeta[], today: string): Record<string, number> {
+export function setWeights(sets: PrepSetMeta[], today: string, internalShare = DEFAULT_INTERNAL_SHARE): Record<string, number> {
   if (sets.length === 0) return {};
   const weights: Record<string, number> = Object.fromEntries(sets.map((s) => [s.id, 0]));
   const active = sets.filter((s) => setStatus(s) === 'active');
@@ -261,8 +268,8 @@ export function setWeights(sets: PrepSetMeta[], today: string): Record<string, n
   }
 
   if (internalFinal === null && packFinal === null) {
-    for (const s of activeInternal) weights[s.id] = 0.7 / activeInternal.length;
-    assignExternal(0.3);
+    for (const s of activeInternal) weights[s.id] = internalShare / activeInternal.length;
+    assignExternal(1 - internalShare);
   } else if (internalFinal !== null && packFinal === null) {
     for (const s of activeInternal) weights[s.id] = 0.9 / activeInternal.length;
     assignExternal(0.1);
@@ -285,10 +292,11 @@ export function prepQueue(
   sets: PrepSetMeta[],
   now: number,
   max = 6,
+  internalShare = DEFAULT_INTERNAL_SHARE,
 ): { due: (PrepQuestion & { id: string })[]; study: (PrepQuestion & { id: string })[] } {
   const today = dayOf(now);
   const setMap = new Map(sets.map((s) => [s.id, s]));
-  const weights = setWeights(sets, today);
+  const weights = setWeights(sets, today, internalShare);
   const studyRaw: (PrepQuestion & { id: string })[] = [];
   const bySet = new Map<string, (PrepQuestion & { id: string })[]>();
 
@@ -328,8 +336,18 @@ export function prepQueue(
       if (!list) continue;
       list.sort(compareRankFlow);
       const slots = Math.min(Math.round((weights[s.id] ?? 0) * max), Math.max(0, max - picked.length));
-      picked.push(...list.slice(0, slots));
-      leftover.push(...list.slice(slots));
+      const perFlow = new Map<string, number>();
+      let taken = 0;
+      for (const q of list) {
+        const n = perFlow.get(q.flow) ?? 0;
+        if (taken < slots && n < PER_FLOW) {
+          picked.push(q);
+          perFlow.set(q.flow, n + 1);
+          taken += 1;
+        } else {
+          leftover.push(q);
+        }
+      }
     }
 
     if (picked.length < max && leftover.length > 0) {

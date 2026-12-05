@@ -12,6 +12,8 @@ export type CvBullet = { id: string; section: string; text: string; hash: string
 
 /** users/{uid}/prep/source: one doc for every set. */
 export type PrepSource = { version: string; cv: CvBullet[]; facts: string[]; importedAt: number };
+/** users/{uid}/prep/settings. internalShare is a percent in INTERNAL_SHARES. */
+export type PrepSettings = { internalShare: number };
 
 /** Drill types a scenario question can run as (PLAN-prep.md 9b, T7). */
 export const PREP_DRILLS = ['incident', 'cost', 'tradeoff', 'security-review', 'failure-mode', 'capacity', 'war-room', 'logs'] as const;

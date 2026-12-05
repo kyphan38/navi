@@ -10,9 +10,9 @@ import PrepImport from '@/components/prep/PrepImport';
 import PrepMockView from '@/components/prep/PrepMockView';
 import { useNow } from '@/hooks/useNow';
 import { pruneTakes } from '@/lib/audio-store';
-import { MARK_SYMBOL, prepQueue, setStatus, sortFlow } from '@/lib/prep';
-import { watchPrepQuestions, watchPrepSets, watchPrepSource, type PrepQuestionDoc, type PrepSetDoc } from '@/lib/repo-prep';
-import { FLOWS, type PrepSource } from '@/types/prep';
+import { DEFAULT_INTERNAL_SHARE, INTERNAL_SHARES, MARK_SYMBOL, prepQueue, setStatus, sortFlow } from '@/lib/prep';
+import { setInternalShare, watchPrepQuestions, watchPrepSets, watchPrepSettings, watchPrepSource, type PrepQuestionDoc, type PrepSetDoc } from '@/lib/repo-prep';
+import { FLOWS, type PrepSettings, type PrepSource } from '@/types/prep';
 
 type View = 'today' | 'flow' | 'cv' | 'mock' | 'day' | 'import';
 const VIEWS: View[] = ['today', 'flow', 'cv', 'mock', 'day', 'import'];
@@ -45,6 +45,7 @@ export default function PrepView() {
   const [questions, setQuestions] = useState<PrepQuestionDoc[] | null>(null);
   const [sets, setSets] = useState<PrepSetDoc[]>([]);
   const [source, setSource] = useState<PrepSource | null>(null);
+  const [settings, setSettings] = useState<PrepSettings | null>(null);
   const [view, setView] = useState<View>('today');
   const [setId, setSetId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -55,6 +56,7 @@ export default function PrepView() {
   useEffect(() => watchPrepQuestions(uid, setQuestions), [uid]);
   useEffect(() => watchPrepSets(uid, setSets), [uid]);
   useEffect(() => watchPrepSource(uid, setSource), [uid]);
+  useEffect(() => watchPrepSettings(uid, setSettings), [uid]);
   useEffect(() => {
     void pruneTakes(KEEP_TAKES_MS, Date.now());
   }, []);
@@ -70,7 +72,11 @@ export default function PrepView() {
   const graded = inSet.filter((q) => q.flow !== 'reverse').length;
   const opened = openId ? (questions.find((q) => q.id === openId) ?? null) : null;
   const shownView: View = live.length ? view : 'import';
-  const { due, study } = prepQueue(live, metas, now, max);
+  const share = settings?.internalShare ?? Math.round(DEFAULT_INTERNAL_SHARE * 100);
+  const { due, study } = prepQueue(live, metas, now, max, share / 100);
+  // The split only matters while both an internal and an external set are active.
+  const active = openSets.filter((s) => setStatus(s) === 'active');
+  const showMix = active.some((s) => s.target === 'internal') && active.some((s) => s.target === 'external');
 
   return (
     <main className="column">
@@ -117,6 +123,23 @@ export default function PrepView() {
                   <button type="button" onClick={() => setMax(max + 6)} className="mt-3 font-mono text-[12px] text-faint hover:text-ink">
                     more
                   </button>
+                )}
+                {showMix && (
+                  <label className="mt-6 flex items-center gap-2 font-mono text-[12px] text-faint">
+                    internal
+                    <select
+                      value={share}
+                      onChange={(e) => void setInternalShare(uid, Number(e.target.value)).catch(() => undefined)}
+                      className="rounded-md border border-line bg-surface px-1 py-0.5 text-ink"
+                    >
+                      {INTERNAL_SHARES.map((p) => (
+                        <option key={p} value={p}>
+                          {p}%
+                        </option>
+                      ))}
+                    </select>
+                    <span>external {100 - share}%</span>
+                  </label>
                 )}
                 {study.length > 0 && (
                   <>

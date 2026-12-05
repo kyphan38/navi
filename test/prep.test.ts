@@ -228,6 +228,7 @@ test('setWeights covers default, final week, past date, undated fallback, and si
       { id: 'ext', target: 'external', interviewDate: null },
     ],
     today,
+    0.7,
   );
   assert.ok(Math.abs(def.int - 0.7) < 1e-9);
   assert.ok(Math.abs(def.ext - 0.3) < 1e-9);
@@ -262,6 +263,7 @@ test('setWeights covers default, final week, past date, undated fallback, and si
       { id: 'ext', target: 'external', interviewDate: null },
     ],
     today,
+    0.7,
   );
   assert.equal(mixed['int-old'], 0);
   assert.ok(Math.abs(mixed['int-open'] - 0.7) < 1e-9);
@@ -303,7 +305,7 @@ test('prepQueue skips retired and reverse, splits study, applies last-5-days fil
     makeQuestion('e3', { setId: 'ext', flow: 'behavioral', order: 1, mark: 'ready', nextAt: NOON_DEC_05 }),
   ];
 
-  const res = prepQueue(qs, sets, NOON_DEC_05, 6);
+  const res = prepQueue(qs, sets, NOON_DEC_05, 6, 0.7);
   assert.deepEqual(
     res.study.map((q) => q.id),
     ['study-1', 'study-2'],
@@ -349,6 +351,32 @@ test('prepQueue skips retired and reverse, splits study, applies last-5-days fil
   );
 });
 
+test('prepQueue: 80/20 by default, a set share, and at most 2 questions of one flow per set', () => {
+  const sets = [
+    { id: 'int', target: 'internal' as const, interviewDate: null },
+    { id: 'ext', target: 'external' as const, interviewDate: null },
+  ];
+  const qs = [
+    ...[1, 2, 3, 4].map((n) => makeQuestion(`cv${n}`, { setId: 'int', flow: 'cv', order: n, mark: 'none' })),
+    ...[1, 2].map((n) => makeQuestion(`mind${n}`, { setId: 'int', flow: 'mindset', order: n, mark: 'none' })),
+    ...[1, 2].map((n) => makeQuestion(`sre${n}`, { setId: 'int', flow: 'sre-core', order: n, mark: 'none' })),
+    ...[1, 2, 3].map((n) => makeQuestion(`e${n}`, { setId: 'ext', flow: 'sre-core', order: n, mark: 'none' })),
+  ];
+  const def = prepQueue(qs, sets, NOON_DEC_05, 6);
+  assert.equal(def.due.filter((q) => q.setId === 'int').length, 5);
+  assert.equal(def.due.filter((q) => q.setId === 'ext').length, 1);
+  assert.equal(def.due.filter((q) => q.flow === 'cv').length, 2, 'cv is capped at 2');
+  assert.ok(def.due.some((q) => q.flow === 'mindset') && def.due.some((q) => q.id === 'sre1'));
+
+  const half = prepQueue(qs, sets, NOON_DEC_05, 6, 0.5);
+  assert.equal(half.due.length, 6);
+  assert.equal(half.due.filter((q) => q.setId === 'ext').length, 2, 'ext gets 3 slots but only 2 of one flow');
+
+  // With only one flow left, leftovers fill the day past the cap.
+  const oneFlow = prepQueue(qs.filter((q) => q.flow === 'cv'), sets.slice(0, 1), NOON_DEC_05, 6);
+  assert.equal(oneFlow.due.length, 4);
+});
+
 test('setStatus defaults undefined to active and preserves explicit values', () => {
   assert.equal(setStatus({}), 'active');
   assert.equal(setStatus({ status: 'active' }), 'active');
@@ -381,6 +409,7 @@ test('setWeights handles target packs, 2/3 vs 1/3 split, final-week cases a-d, a
       { id: 'p-closed', target: 'external', interviewDate: null, status: 'closed', pack: true },
     ],
     today,
+    0.7,
   );
   approx(caseA.int, 0.7);
   approx(caseA.base, 0.1);
