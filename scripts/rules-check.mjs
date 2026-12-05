@@ -146,6 +146,37 @@ await expect('owner deletes an analogy', true, () => deleteDoc(mine('analogies',
 await expect('owner writes an explain rewrite', false, () => setDoc(mine('explainRewrites', 'x'), { rewrite: 'x' }));
 await expect('owner reads explain rewrites', true, () => getDoc(mine('explainRewrites', 'x')));
 
+// Interview prep.
+const prepQ = {
+  setId: 'rules-check', flow: 'cv', order: 1, cvRef: null, cvHash: null, text: 'Walk me through your CV.', intent: '',
+  goodSignals: [], redFlags: [], checklist: ['impact'], stories: [], probes: [{ level: 1, text: 'Why?' }],
+  status: 'active', origin: 'seed', context: '', pinned: null, revealedDay: null, studyNote: null, studiedAt: null,
+  mark: 'none', tries: 0, lastAt: null, nextAt: null, lastReadyDay: null, readyStep: 0,
+};
+await expect('owner writes a prep question', true, () => setDoc(mine('prepQuestions', 'rules-check'), prepQ));
+await expect('owner writes a prep question with a bad flow', false, () => setDoc(mine('prepQuestions', 'rules-check'), { ...prepQ, flow: 'misc' }));
+await expect('owner writes a prep question with a bad day', false, () => setDoc(mine('prepQuestions', 'rules-check'), { ...prepQ, revealedDay: 'today' }));
+await expect('owner writes a prep question with readyStep 3', false, () => setDoc(mine('prepQuestions', 'rules-check'), { ...prepQ, readyStep: 3 }));
+await expect('owner writes a prep question with an unknown key', false, () => setDoc(mine('prepQuestions', 'rules-check'), { ...prepQ, blocklist: [] }));
+await expect('stranger reads a prep question', false, () => getDoc(doc(stranger.db, 'users', me.uid, 'prepQuestions', 'rules-check')));
+await expect('owner deletes a prep question', true, () => deleteDoc(mine('prepQuestions', 'rules-check')));
+const prepSet = { title: 'Rules check', target: 'internal', persona: 'x', interviewDate: '2027-01-05' };
+await expect('owner writes a prep set', true, () => setDoc(mine('prepSets', 'rules-check'), prepSet));
+await expect('owner writes a prep set with a bad target', false, () => setDoc(mine('prepSets', 'rules-check'), { ...prepSet, target: 'both' }));
+await expect('owner deletes a prep set', true, () => deleteDoc(mine('prepSets', 'rules-check')));
+// Keep any real imported source: write a test one, then put the old one back.
+const savedSource = await getDoc(mine('prep', 'source'));
+await expect('owner writes a valid prep source', true, () =>
+  setDoc(mine('prep', 'source'), { version: 'rules-check', cv: [{ id: 'a', section: 'x', text: 'y', hash: '00000000' }], facts: ['f'], importedAt: 1 }),
+);
+if (savedSource.exists()) await setDoc(mine('prep', 'source'), savedSource.data());
+else await deleteDoc(mine('prep', 'source'));
+await expect('owner writes prep source under another id', false, () => setDoc(mine('prep', 'other'), { version: '1', cv: [], facts: [], importedAt: 1 }));
+await expect('owner writes prep source with a blocklist', false, () => setDoc(mine('prep', 'source'), { version: '1', cv: [], facts: [], importedAt: 1, blocklist: [] }));
+await expect('owner writes a prep attempt', false, () => setDoc(mine('prepAttempts', 'x'), { qid: 'x' }));
+await expect('owner reads prep attempts', true, () => getDoc(mine('prepAttempts', 'x')));
+await expect('owner writes a prep mock', false, () => setDoc(mine('prepMocks', 'x'), { setId: 'x' }));
+
 if (savedProfile.exists()) await setDoc(mine('meta', 'profile'), savedProfile.data());
 
 await Promise.all(apps.map((a) => deleteApp(a)));

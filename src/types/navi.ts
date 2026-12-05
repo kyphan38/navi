@@ -70,6 +70,7 @@ export type Drill = {
   tagged?: boolean;            // skillIds were set by skillTag (may still be empty)
   redoOf?: string;             // the low-score drill this one redoes (V5)
   fromAsk?: string;            // the Ask a senior question it came from (V7)
+  prepQid?: string;            // the interview prep question it practises (PLAN-prep P2)
   startedAt: number; doneAt: number | null;
 };
 

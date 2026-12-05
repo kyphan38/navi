@@ -11,7 +11,7 @@ import { defineSecret, defineString } from 'firebase-functions/params';
 import { isAllowed } from './access.ts';
 import { type Profile } from './drill/prompts.ts';
 import { nextCallMs } from './askBudget.ts';
-import { generateText, type Thinking } from './gemini.ts';
+import { generateText, type Prompt, type Thinking } from './gemini.ts';
 
 // One user: one instance (it serves many requests at once). 2 per function hit the project's
 // regional CPU quota during rollouts, when old and new revisions count together.
@@ -62,7 +62,7 @@ export function modelError(err: unknown): HttpsError {
  * `timeoutMs` lets a slow call (a strong model writing a drill) use most of the budget.
  */
 export async function ask<T>(
-  prompt: string,
+  prompt: Prompt,
   schema: unknown,
   parse: (text: string) => T,
   fake: () => string,

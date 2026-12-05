@@ -25,7 +25,7 @@ test('six places; sub pages follow the open page', () => {
 test('explain lives under practice, last', () => {
   assert.equal(placeOf('/explain'), 'practice');
   assert.equal(subPagesOf('/explain/').current, '/explain/');
-  assert.deepEqual(subPagesOf('/drill/').pages.map((p) => p.label), ['drill', 'interview', 'review', 'basics', 'explain']);
+  assert.deepEqual(subPagesOf('/drill/').pages.map((p) => p.label), ['drill', 'interview', 'prep', 'review', 'basics', 'explain']);
 });
 
 test('every place has a unique href', () => {

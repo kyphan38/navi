@@ -62,7 +62,7 @@ service cloud.firestore {
 
     function validDrill(d) {
       return d.keys().hasOnly(['group','type','level','topic','skillIds','clock','brief','rounds','status',
-          'score','debrief','seniorPath','whatIf','automate','evenBetter','newTerms','tagged','redoOf','fromAsk','startedAt','doneAt'])
+          'score','debrief','seniorPath','whatIf','automate','evenBetter','newTerms','tagged','redoOf','fromAsk','prepQid','startedAt','doneAt'])
         && (!('evenBetter' in d) || (d.evenBetter is list && d.evenBetter.size() <= 4))
         && (!('automate' in d) || str(d.automate, 2000))
         && (!('tagged' in d) || d.tagged is bool)
@@ -197,6 +197,51 @@ service cloud.firestore {
         && optInt(d.readAt) && d.createdAt is int;
     }
 
+    // Interview prep (PLAN-prep.md). Keep in step with src/types/prep.ts.
+    function strList(v, n, max) {
+      return v is list && v.size() <= n && (v.size() == 0 || v[0] is string && v[0].size() <= max);
+    }
+    function optDay(v) {
+      return v == null || (v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+    function validPrepSource(d) {
+      return d.keys().hasOnly(['version','cv','facts','importedAt'])
+        && str(d.version, 40)
+        && d.cv is list && d.cv.size() <= 60
+        && strList(d.facts, 80, 600)
+        && d.importedAt is int;
+    }
+    function validPrepSet(d) {
+      return d.keys().hasOnly(['title','target','persona','interviewDate'])
+        && str(d.title, 120) && d.title.size() > 0
+        && d.target in ['internal','external']
+        && str(d.persona, 1500)
+        && optDay(d.interviewDate);
+    }
+    function validPrepQuestion(d) {
+      return d.keys().hasOnly(['setId','flow','order','cvRef','cvHash','text','intent','goodSignals','redFlags','checklist','stories','probes','status','origin','context','pinned','revealedDay','studyNote','studiedAt','mark','tries','lastAt','nextAt','lastReadyDay','readyStep'])
+        && str(d.setId, 60) && d.setId.size() > 0
+        && d.flow in ['opening','cv','mindset','sre-core','scenario','behavioral','motivation','reverse']
+        && d.order is int
+        && optStr(d.cvRef, 60) && optStr(d.cvHash, 16)
+        && str(d.text, 1000) && d.text.size() > 0
+        && str(d.intent, 1000)
+        && strList(d.goodSignals, 12, 300) && strList(d.redFlags, 12, 300) && strList(d.checklist, 12, 300)
+        && strList(d.stories, 6, 120)
+        && d.probes is list && d.probes.size() <= 6
+        && d.status in ['active','stale','retired']
+        && d.origin in ['seed','manual','real']
+        && str(d.context, 2000)
+        && (d.pinned == null || strList(d.pinned, 12, 60))
+        && optDay(d.revealedDay)
+        && optStr(d.studyNote, 600) && optInt(d.studiedAt)
+        && d.mark in ['none','not-yet','almost','ready']
+        && d.tries is int && d.tries >= 0
+        && optInt(d.lastAt) && optInt(d.nextAt)
+        && optDay(d.lastReadyDay)
+        && d.readyStep in [0, 1, 2];
+    }
+
     // Target role (V10): needs come from roleNeeds, the learner can change levels.
     function validRole(d) {
       return d.keys().hasOnly(['title','needs','createdAt','updatedAt'])
@@ -239,6 +284,27 @@ service cloud.firestore {
     match /users/{uid}/saved/{id} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid) && validSaved(request.resource.data);
+    }
+    // Interview prep. Attempts and mocks are written only by Functions.
+    match /users/{uid}/prep/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && id == 'source' && validPrepSource(request.resource.data);
+    }
+    match /users/{uid}/prepSets/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validPrepSet(request.resource.data);
+    }
+    match /users/{uid}/prepQuestions/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validPrepQuestion(request.resource.data);
+    }
+    match /users/{uid}/prepAttempts/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if false;
+    }
+    match /users/{uid}/prepMocks/{id} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if false;
     }
     // Mock interviews (V1): written only by Functions.
     match /users/{uid}/interviews/{id} {

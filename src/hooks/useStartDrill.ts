@@ -26,6 +26,7 @@ export function useStartDrill() {
     redoOf?: string,
     skillId?: string,
     explain?: { audience?: ExplainAudience; fromDrillId?: string },
+    prepQid?: string,
   ) => {
     setBusy(true);
     setError(null);
@@ -38,6 +39,7 @@ export function useStartDrill() {
         ...(skillId ? { skillId } : {}),
         ...(explain?.audience ? { audience: explain.audience } : {}),
         ...(explain?.fromDrillId ? { fromDrillId: explain.fromDrillId } : {}),
+        ...(prepQid ? { prepQid } : {}),
       });
       router.push(`/drill/play/?id=${id}`);
     } catch (err) {

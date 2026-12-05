@@ -16,6 +16,7 @@ import { GEMINI_MODEL_START, GEMINI_THINKING_START, GEMINI_MODEL_FINISH, GEMINI_
 const SLOW_CALL_MS = 145_000;
 import { saveTerms } from './termFns.ts';
 import { runTrackedJob } from './aiJobs.ts';
+import { markPrepFromDrill, prepScenario } from './prepDrill.ts';
 
 type StoredDrill = {
   type: DrillType;
@@ -23,6 +24,7 @@ type StoredDrill = {
   brief: string;
   rounds: Round[];
   status: 'active' | 'done' | 'dropped';
+  prepQid?: string;
 };
 
 async function loadActive(uid: string, drillId: unknown) {
@@ -41,7 +43,7 @@ async function writeIfSame(ref: DocumentReference, data: Record<string, unknown>
   try {
     await ref.update(data, { lastUpdateTime: updateTime });
   } catch (err) {
-    if ((err as { code?: number }).code === 9) throw new HttpsError('aborted', 'Drill changed, reload');
+    if ((err as { code?: number }).code === 9) throw new HttpsError('aborted', 'The drill changed. Reload the page.');
     throw err;
   }
 }
@@ -55,6 +57,8 @@ export type StartInput = {
   source?: ScenarioSource;
   redoOf?: string;
   fromAsk?: string;
+  /** Interview prep (PLAN-prep P2): the question it practises; the drill score updates its mark. */
+  prepQid?: string;
   /** Track drills (PLAN-track.md 3.3): the skill it trains, known before any tagging. */
   skillId?: string;
   /** Explain drills only: who the learner explains to (random when not set). */
@@ -75,7 +79,10 @@ async function assertOpen(uid: string, type: DrillType, lvl: DrillLevel): Promis
 /** Highest level open for this type. */
 export async function highestOpen(uid: string, type: DrillType): Promise<DrillLevel> {
   const past = await getFirestore().collection(`users/${uid}/drills`).where('type', '==', type).where('status', '==', 'done').get();
-  const done = past.docs.map((d) => d.data() as { level: DrillLevel; score: Record<string, number | null> | null; doneAt: number | null });
+  // Newest first, the same order assertOpen uses.
+  const done = past.docs
+    .map((d) => d.data() as { level: DrillLevel; score: Record<string, number | null> | null; doneAt: number | null })
+    .sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0));
   const open = openLevels(done).filter((l) => (DRILLS[type].levels as readonly string[]).includes(l));
   return open[open.length - 1] ?? 'easy';
 }
@@ -122,6 +129,7 @@ export async function startDrill(uid: string, input: StartInput): Promise<string
     newTerms: [],
     ...(input.redoOf ? { redoOf: input.redoOf } : {}),
     ...(input.fromAsk ? { fromAsk: input.fromAsk } : {}),
+    ...(input.prepQid ? { prepQid: input.prepQid } : {}),
     startedAt: now,
     doneAt: null,
   });
@@ -142,7 +150,7 @@ const SKILL_ID = /^[A-Za-z0-9-]{1,40}$/;
 /** New drill: hidden story + round 1. Drops any drill still active. `redoOf` marks a redo (V5). */
 export const drillStart = onCall(OPTS, async (req) => {
   const uid = guard(req.auth);
-  const { type, level, topic, redoOf, skillId, audience, fromDrillId } = (req.data ?? {}) as Record<string, unknown>;
+  const { type, level, topic, redoOf, skillId, audience, fromDrillId, prepQid } = (req.data ?? {}) as Record<string, unknown>;
   if (!isDrillType(type)) throw new HttpsError('invalid-argument', 'Unknown drill type');
   const spec = DRILLS[type];
   if (typeof level !== 'string' || !(spec.levels as readonly string[]).includes(level)) throw new HttpsError('invalid-argument', 'Unknown level');
@@ -173,15 +181,25 @@ export const drillStart = onCall(OPTS, async (req) => {
     if (!scenario) throw new HttpsError('failed-precondition', 'That drill is not done');
     if (typeof past?.topic === 'string') pastTopic = past.topic;
   }
+  const prep = prepQid !== undefined ? await prepScenario(uid, prepQid) : null;
+  if (prep) scenario = prep.scenario;
+  // A prep drill uses the asked level when it is open, else the highest open one.
+  let lvl = level as DrillLevel;
+  if (prep) {
+    const order: DrillLevel[] = ['easy', 'medium', 'hard'];
+    const top = await highestOpen(uid, type);
+    if (order.indexOf(lvl) > order.indexOf(top)) lvl = top;
+  }
   const id = await runTrackedJob(uid, 'drillStart', { kind: 'drillStart', ttlMs: 190_000 }, async () => {
     const newId = await startDrill(uid, {
       type,
-      level: level as DrillLevel,
+      level: lvl,
       topic: typeof topic === 'string' ? topic : pastTopic,
       redoOf: redoOf as string | undefined,
       skillId: skill,
       audience: reader,
-      ...(scenario ? { scenario, source: 'drill' as const } : {}),
+      ...(scenario ? { scenario, source: prep ? ('prep' as const) : ('drill' as const) } : {}),
+      ...(prep ? { prepQid: prep.qid } : {}),
     });
     return { result: newId, targetId: newId };
   });
@@ -261,6 +279,7 @@ export const drillFinish = onCall(OPTS, async (req) => {
     updateTime,
   );
   await saveTerms(uid, res.newTerms, 'drill', ref.id);
+  if (drill.prepQid) await markPrepFromDrill(uid, drill.prepQid, res.scores, now);
   if (res.mistakes.length) {
     const batch = db.batch();
     const mistakes = db.collection('users').doc(uid).collection('mistakes');

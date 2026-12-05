@@ -106,7 +106,7 @@ function roundRules(level: DrillLevel): string {
 }
 
 /** Where a scenario comes from: a problem the learner met at work, or a public postmortem. */
-export type ScenarioSource = 'work' | 'postmortem' | 'drill';
+export type ScenarioSource = 'work' | 'postmortem' | 'drill' | 'prep';
 
 /** The reader of an explain drill, for every prompt of that drill; empty for other drills. */
 function readerLine(type: DrillType, audience: ExplainAudience | undefined): string {
@@ -176,6 +176,8 @@ const SCENARIO_LEAD: Record<ScenarioSource, string> = {
   work: 'Base the story on this real problem the learner met at work (keep its shape, change names and numbers):',
   drill: `The learner already solved this technical drill. Reuse its situation and numbers, but the job now is to explain it
 to the reader, not to fix it again:`,
+  prep: `This drill practises a question for a real interview. Build the incident around the question, in a setting like the
+candidate's background below. The background is CV level only: invent every host, name and number:`,
   postmortem: `Replay this real public incident. The hidden truth is what really happened, in the same order.
 The learner sees only the first signals; do not name the company or the cause in the brief or the rounds:`,
 };

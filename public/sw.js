@@ -2,7 +2,7 @@
 // _shared/modules/pwa). Change `version` when caching rules change.
 
 self.SW = {
-  "version": "navi-v4",
+  "version": "navi-v5",
   "pages": [
     "/",
     "/drill/",
@@ -14,6 +14,7 @@ self.SW = {
     "/map/",
     "/career/",
     "/interview/",
+    "/prep/",
     "/ask/",
     "/news/",
     "/settings/",

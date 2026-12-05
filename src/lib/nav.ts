@@ -13,6 +13,7 @@ export const PLACES: readonly { place: Place; href: string; pages: readonly SubP
     pages: [
       { label: 'drill', href: '/drill/' },
       { label: 'interview', href: '/interview/' },
+      { label: 'prep', href: '/prep/' },
       { label: 'review', href: '/review/' },
       { label: 'basics', href: '/basics/' },
       { label: 'explain', href: '/explain/' },

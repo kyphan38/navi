@@ -9,10 +9,13 @@ let client: GoogleGenAI | null = null;
 let clientKey = '';
 
 /** Plain text from one prompt. Throws on an empty answer so callers never save blanks. */
+/** A prompt is text, or text plus inline parts (audio) for one user turn. */
+export type Prompt = string | ({ text: string } | { inlineData: { mimeType: string; data: string } })[];
+
 export async function generateText(
   apiKey: string,
   model: string,
-  prompt: string,
+  prompt: Prompt,
   opts: { temperature?: number; timeoutMs?: number; jsonSchema?: unknown; thinking?: Thinking } = {},
 ): Promise<string> {
   if (!client || clientKey !== apiKey) {

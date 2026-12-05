@@ -4,6 +4,7 @@ import { httpsCallable } from 'firebase/functions';
 
 import { getFunctionsClient } from '@/lib/firebase-client';
 import type { ExplainAudience, ExplainChannel, ExplainRewriteResult } from '@/types/explain';
+import type { PrepReview } from '@/types/prep';
 import type { DrillLevel, DrillType } from '@/types/navi';
 
 // Above the functions' 180 s limit is pointless; a strong model can take ~50 s.
@@ -14,7 +15,7 @@ function call<In, Out>(name: string, timeout = TIMEOUT) {
 }
 
 export const startDrill = call<
-  { type: DrillType; level: DrillLevel; topic?: string; redoOf?: string; skillId?: string; audience?: ExplainAudience; fromDrillId?: string },
+  { type: DrillType; level: DrillLevel; topic?: string; redoOf?: string; skillId?: string; audience?: ExplainAudience; fromDrillId?: string; prepQid?: string },
   { id: string }
 >('drillStart');
 export const answerDrill = call<{ drillId: string; answer: string }, { done: boolean }>('drillAnswer');
@@ -28,14 +29,14 @@ export function aiError(err: unknown): string {
   const code = (err as { code?: string })?.code ?? '';
   if (code.endsWith('resource-exhausted')) return 'AI credit is used up.';
   if (code.endsWith('permission-denied')) return 'This account is not allowed.';
-  if (code.endsWith('aborted')) return 'The drill changed. Reload the page.';
   if (code.endsWith('deadline-exceeded')) return 'AI took too long. Try again.';
   if (code.endsWith('already-exists')) return 'Still working on it.';
   // The server's own words say what to fix (internal data, a step to do first).
-  if (code.endsWith('invalid-argument') || code.endsWith('failed-precondition')) {
+  if (code.endsWith('invalid-argument') || code.endsWith('failed-precondition') || code.endsWith('aborted')) {
     const m = (err as { message?: string })?.message;
     if (m) return m;
   }
+  if (code.endsWith('aborted')) return 'It changed. Reload the page.';
   return 'AI is not reachable. Try again.';
 }
 
@@ -75,3 +76,28 @@ export const basicsNow = call<Record<string, never>, { day: string }>('basicsNow
 export const basicsRewrite = call<{ conceptId: string; note?: string }, { version: number }>('basicsRewrite', 295_000);
 export const basicsExplain = call<{ conceptId: string; text: string }, { grade: { pass: boolean; good: string; missing: string[]; better: string } }>('basicsExplain');
 export const basicsLab = call<{ conceptId: string }, { ok: boolean }>('basicsLab', 295_000);
+
+// --- interview prep ---
+export type PrepAction = 'answer' | 'again' | 'deeper' | 'pushback' | 'rereview';
+export const prepAnswer = call<
+  { action: PrepAction; qid: string; attemptId?: string; text: string; seconds?: number; today: string; short?: boolean; mockId?: string },
+  { attemptId: string; verdict: 'not-yet' | 'almost' | 'ready'; changed: boolean }
+>('prepAnswer');
+export const prepEnrich = call<{ qid: string }, { ok: boolean }>('prepEnrich');
+export type PrepVoiceResult = {
+  transcript: string;
+  review: PrepReview;
+  numbers: { wpm: number; fillers: number } | null;
+  internal: string[];
+};
+// Audio goes straight to Gemini; nothing is saved until `save`.
+export const prepVoice = call<
+  { action: PrepAction; qid: string; attemptId?: string; audio: string; mime: string; seconds: number; today: string; short?: boolean; mockId?: string },
+  PrepVoiceResult
+>('prepAnswer');
+export const prepSave = call<
+  { action: PrepAction; qid: string; attemptId?: string; save: true; text: string; review: PrepReview; seconds: number; today: string; short?: boolean; mockId?: string },
+  { attemptId: string; verdict: 'not-yet' | 'almost' | 'ready'; changed: boolean }
+>('prepAnswer');
+export const prepMockStart = call<{ setId: string; qids: string[]; minutes: 30 | 45 | 60 }, { id: string }>('prepMockStart');
+export const prepMockFinish = call<{ id: string }, { ok: boolean }>('prepMockFinish');
