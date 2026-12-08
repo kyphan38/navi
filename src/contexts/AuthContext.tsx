@@ -13,12 +13,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   GoogleAuthProvider,
+  browserPopupRedirectResolver,
   getRedirectResult,
   onAuthStateChanged,
   signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut as firebaseSignOut,
+  type Auth,
   type User,
 } from 'firebase/auth';
 import { clearIndexedDbPersistence, terminate } from 'firebase/firestore';
@@ -63,6 +65,29 @@ function newProvider() {
   return provider;
 }
 
+// Set right before a redirect sign-in, read once on the way back, so normal
+// opens skip getRedirectResult (and the iframe it loads).
+const REDIRECT_FLAG = 'navi.authRedirect';
+
+function takeRedirectFlag(): boolean {
+  try {
+    const set = sessionStorage.getItem(REDIRECT_FLAG) === '1';
+    sessionStorage.removeItem(REDIRECT_FLAG);
+    return set;
+  } catch {
+    return true; // no storage: check, as before
+  }
+}
+
+async function redirectSignIn(auth: Auth) {
+  try {
+    sessionStorage.setItem(REDIRECT_FLAG, '1');
+  } catch {
+    // No storage: takeRedirectFlag already returns true.
+  }
+  await signInWithRedirect(auth, newProvider(), browserPopupRedirectResolver);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const configured = missingConfig().length === 0;
   const [user, setUser] = useState<User | null>(null);
@@ -74,11 +99,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!configured) return;
     const auth = getAuthClient();
 
-    // Result of signInWithRedirect (fallback when iOS blocks the popup).
-    getRedirectResult(auth).catch((err) => {
-      // onAuthStateChanged still runs; an error here does not block the app.
-      console.warn('[auth] redirect result failed', err);
-    });
+    // Result of signInWithRedirect (fallback when iOS blocks the popup). Only
+    // after our own redirect: the resolver loads the Google sign-in iframe.
+    if (takeRedirectFlag()) {
+      getRedirectResult(auth, browserPopupRedirectResolver).catch((err) => {
+        // onAuthStateChanged still runs; an error here does not block the app.
+        console.warn('[auth] redirect result failed', err);
+      });
+    }
 
     return onAuthStateChanged(auth, async (next) => {
       if (next && !isAllowedUser(next)) {
@@ -112,17 +140,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // (vercel.json); otherwise Safari loses the result.
       const auth = getAuthClient();
       if (auth.config.authDomain === window.location.host && prefersRedirect()) {
-        await signInWithRedirect(auth, newProvider());
+        await redirectSignIn(auth);
         return; // the page will navigate away
       }
-      await signInWithPopup(auth, newProvider());
+      await signInWithPopup(auth, newProvider(), browserPopupRedirectResolver);
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code ?? '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         // The user closed it - stay quiet.
       } else if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
         try {
-          await signInWithRedirect(getAuthClient(), newProvider());
+          await redirectSignIn(getAuthClient());
           return; // the page will navigate away
         } catch {
           setError(GENERIC);

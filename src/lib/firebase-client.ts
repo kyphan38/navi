@@ -11,7 +11,15 @@
 // ============================================================
 
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth, type Auth } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  connectAuthEmulator,
+  getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  type Auth,
+} from 'firebase/auth';
 import {
   connectFirestoreEmulator,
   getFirestore,
@@ -82,9 +90,27 @@ function getFirebaseApp(): FirebaseApp {
   return app;
 }
 
+/**
+ * Auth without a popup/redirect resolver (same as logi): with one, every open
+ * loads the Google sign-in iframe (~135KB) and waits for it before reporting
+ * the signed-in user. Sign-in calls in AuthContext pass the resolver.
+ * Persistence is the list getAuth uses, so existing sessions stay.
+ */
+function createAuth(firebase: FirebaseApp): Auth {
+  if (typeof window === 'undefined') return getAuth(firebase);
+  try {
+    return initializeAuth(firebase, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+    });
+  } catch {
+    // Hot reload: auth already exists for this app.
+    return getAuth(firebase);
+  }
+}
+
 export function getAuthClient(): Auth {
   if (auth) return auth;
-  auth = getAuth(getFirebaseApp());
+  auth = createAuth(getFirebaseApp());
   if (USE_EMULATORS) connectAuthEmulator(auth, 'http://127.0.0.1:9110', { disableWarnings: true });
   return auth;
 }
