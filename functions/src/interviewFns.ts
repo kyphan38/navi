@@ -20,7 +20,7 @@ import {
   type InterviewKind,
   type Turn,
 } from './interview.ts';
-import { findInternalData } from './internalData.ts';
+import { findInternalData } from './shared/safety/internal-data.ts';
 import { LIGHT, GEMINI_MODEL_FINISH, GEMINI_THINKING_FINISH, OPTS, ask, guard, loadProfile, thinkingOf } from './shared.ts';
 import { runTrackedJob } from './aiJobs.ts';
 

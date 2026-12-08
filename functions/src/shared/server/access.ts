@@ -1,5 +1,6 @@
+// Generated from _shared/modules/server/access.ts. Edit there, then run: ws kit sync
 // Same guard as firestore.rules: signed in, the one allowed email, verified.
-// Pure file: the root test suite imports it.
+// Pure file: unit tests can import it directly.
 
 export type TokenLike = { email?: string; email_verified?: boolean } | undefined;
 

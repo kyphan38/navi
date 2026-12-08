@@ -1,6 +1,6 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 
-import { logAiCost } from './aiCostLog.ts';
+import { logAiCost } from './shared/server/ai-cost-log.ts';
 
 export type Thinking = 'low' | 'medium' | 'high';
 const LEVEL: Record<Thinking, ThinkingLevel> = { low: ThinkingLevel.LOW, medium: ThinkingLevel.MEDIUM, high: ThinkingLevel.HIGH };

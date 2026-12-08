@@ -5,6 +5,28 @@
     "ai",
     "auth",
     "pwa",
-    "errors"
+    "errors",
+    "safety"
+  ],
+  "functions": [
+    {
+      "name": "ai",
+      "files": [
+        "ai-cost.ts"
+      ]
+    },
+    {
+      "name": "server",
+      "files": [
+        "access.ts",
+        "ai-cost-log.ts"
+      ]
+    },
+    {
+      "name": "safety",
+      "files": [
+        "internal-data.ts"
+      ]
+    }
   ]
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { checkLink, extractJson, keepWorking, parseDigest, parsePostmortems, weekIdAt, fakeDigest, fakePostmortems, type NewsItem } from '../functions/src/news.ts';
-import { findInternalData as serverFind } from '../functions/src/internalData.ts';
+import { findInternalData as serverFind } from '../functions/src/shared/safety/internal-data.ts';
 import { buildSeniorPrompt, fakeSenior, parseSenior } from '../functions/src/senior.ts';
 import { PLAIN_ENGLISH } from '../functions/src/style.ts';
 import { findInternalData } from '@/lib/internal-data';

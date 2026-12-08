@@ -6,7 +6,7 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/https';
 import { hashString, runTrackedJob } from './aiJobs.ts';
-import { findInternalData } from './internalData.ts';
+import { findInternalData } from './shared/safety/internal-data.ts';
 import { SENIOR_SCHEMA, buildSeniorPrompt, fakeSenior, parseSenior } from './senior.ts';
 import { GEMINI_MODEL_FINISH, GEMINI_THINKING_FINISH, thinkingOf, OPTS, guard, ask, loadProfile } from './shared.ts';
 

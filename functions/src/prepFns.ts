@@ -15,7 +15,7 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/https";
 import { runTrackedJob } from "./aiJobs.ts";
-import { findInternalData } from "./internalData.ts";
+import { findInternalData } from "./shared/safety/internal-data.ts";
 import {
   ENRICH_SCHEMA,
   REVIEW_SCHEMA,

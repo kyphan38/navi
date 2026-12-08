@@ -28,7 +28,7 @@ import {
   parseStory,
 } from './career.ts';
 import { highestOpen, startDrill } from './drills.ts';
-import { findInternalData } from './internalData.ts';
+import { findInternalData } from './shared/safety/internal-data.ts';
 import { LIGHT, OPTS, ask, guard, loadProfile } from './shared.ts';
 import { hashString, runTrackedJob } from './aiJobs.ts';
 

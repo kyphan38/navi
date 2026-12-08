@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/https";
-import { findInternalData } from "./internalData.ts";
+import { findInternalData } from "./shared/safety/internal-data.ts";
 import { speechNumbers } from "./speechNumbers.ts";
 import {
   FLOW_LIMITS,

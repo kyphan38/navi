@@ -5,7 +5,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/https';
 import { logger } from 'firebase-functions';
 import { percent } from './drill/catalog.ts';
-import { findInternalData } from './internalData.ts';
+import { findInternalData } from './shared/safety/internal-data.ts';
 import { QID, loadContext } from './prepCore.ts';
 import { applyVerdictOn, verdictOfDrill, vnDay } from './prepSchedule.ts';
 

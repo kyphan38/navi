@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { isAllowed } from '../functions/src/access.ts';
+import { isAllowed } from '../functions/src/shared/server/access.ts';
 import { DRILLS } from '../functions/src/drill/catalog.ts';
 import { fakeAnswer, fakeFinish, fakeStart } from '../functions/src/drill/fake.ts';
 import {
