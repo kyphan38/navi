@@ -6,7 +6,9 @@
     "auth",
     "pwa",
     "errors",
-    "safety"
+    "safety",
+    "theme",
+    "guide"
   ],
   "functions": [
     {
