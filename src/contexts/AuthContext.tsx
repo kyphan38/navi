@@ -65,17 +65,23 @@ function newProvider() {
   return provider;
 }
 
-// Set right before a redirect sign-in, read once on the way back, so normal
-// opens skip getRedirectResult (and the iframe it loads).
+// Set right before a redirect sign-in and cleared once its result is in, so
+// normal opens skip getRedirectResult (and the iframe it loads).
 const REDIRECT_FLAG = 'navi.authRedirect';
 
-function takeRedirectFlag(): boolean {
+function hasRedirectFlag(): boolean {
   try {
-    const set = sessionStorage.getItem(REDIRECT_FLAG) === '1';
-    sessionStorage.removeItem(REDIRECT_FLAG);
-    return set;
+    return sessionStorage.getItem(REDIRECT_FLAG) === '1';
   } catch {
     return true; // no storage: check, as before
+  }
+}
+
+function clearRedirectFlag() {
+  try {
+    sessionStorage.removeItem(REDIRECT_FLAG);
+  } catch {
+    // No storage: nothing to clear.
   }
 }
 
@@ -83,9 +89,14 @@ async function redirectSignIn(auth: Auth) {
   try {
     sessionStorage.setItem(REDIRECT_FLAG, '1');
   } catch {
-    // No storage: takeRedirectFlag already returns true.
+    // No storage: hasRedirectFlag already returns true.
   }
-  await signInWithRedirect(auth, newProvider(), browserPopupRedirectResolver);
+  try {
+    await signInWithRedirect(auth, newProvider(), browserPopupRedirectResolver);
+  } catch (err) {
+    clearRedirectFlag();
+    throw err;
+  }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -99,16 +110,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!configured) return;
     const auth = getAuthClient();
 
-    // Result of signInWithRedirect (fallback when iOS blocks the popup). Only
-    // after our own redirect: the resolver loads the Google sign-in iframe.
-    if (takeRedirectFlag()) {
-      getRedirectResult(auth, browserPopupRedirectResolver).catch((err) => {
-        // onAuthStateChanged still runs; an error here does not block the app.
-        console.warn('[auth] redirect result failed', err);
-      });
+    // Back from a redirect sign-in (fallback when iOS blocks the popup). Auth
+    // has no resolver, so onAuthStateChanged answers null before the result is
+    // in: stay loading until it is, or the login page flashes.
+    let redirectPending = hasRedirectFlag();
+    if (redirectPending) {
+      getRedirectResult(auth, browserPopupRedirectResolver)
+        .catch((err) => {
+          // onAuthStateChanged still runs; an error here does not block the app.
+          console.warn('[auth] redirect result failed', err);
+        })
+        .finally(() => {
+          clearRedirectFlag();
+          redirectPending = false;
+          if (!auth.currentUser) {
+            setUser(null);
+            setLoading(false);
+          }
+        });
     }
 
     return onAuthStateChanged(auth, async (next) => {
+      if (!next && redirectPending) return; // the redirect result decides
       if (next && !isAllowedUser(next)) {
         setError(NOT_AUTHORIZED);
         uidHintStore.set('');
