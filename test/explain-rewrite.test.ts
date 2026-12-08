@@ -16,7 +16,7 @@ test('rewrite prompt: plain English first, reader and channel rules, draft insid
   assert.match(p, /banking ops/);
   assert.match(p, /90-130 words/);
   assert.match(p, /"""\nDB pool hit 100\/100 after deploy v42\n"""/);
-  assert.ok(!p.includes('—'));
+  assert.ok(!p.includes(String.fromCharCode(0x2014)));
   // Each audience and channel gets its own text.
   const prompts = new Set(AUDIENCES.flatMap((a) => CHANNELS.map((c) => buildRewritePrompt('x', a, c))));
   assert.equal(prompts.size, AUDIENCES.length * CHANNELS.length);

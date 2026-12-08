@@ -54,7 +54,7 @@ test('five checklist lines', () => {
 });
 
 test('no em dash anywhere in the playbook', () => {
-  assert.ok(!every.includes('—'));
+  assert.ok(!every.includes(String.fromCharCode(0x2014)));
 });
 
 test('filterAnalogies: by group and by every query word, case does not matter', () => {
