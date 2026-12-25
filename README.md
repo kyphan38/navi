@@ -39,15 +39,14 @@ be tested for free.
 Deploy: `npm run fn:env`, then `firebase deploy --only functions`. The key lives in
 Secret Manager (`firebase functions:secrets:set GEMINI_API_KEY`).
 
-Models (A/B of 2026-11-13, `scripts/ab-finish.mjs`, Flash low vs Argon vs Hydrogen):
+Models (upkeep/ai-evals run of 2026-12-25; older A/B script: `scripts/ab-finish.mjs`):
 
 | Step | Model | Why |
 |---|---|---|
-| `drillStart` (write the drill) | `gemini-4-hydrogen` | Most real scenarios: people pressure, a wrong lead, payment safety in the hidden story. 13-50 s, once per drill |
-| `drillAnswer` (each round) | `gemini-3.8-flash` low | ~3 s; the learner waits every round, and the hidden story from Hydrogen keeps it on track |
-| `drillFinish` (score) | `gemini-4-hydrogen` | Most specific feedback and fair partial scores. 12-18 s, once per drill |
+| `drillStart` (write the drill) | `gemini-helium` low | Same quality as `gemini-4-carbon`, 66% cheaper. About 5 s, once per drill |
+| `drillAnswer` (each round) | `gemini-3.8-flash` low | ~3 s; the learner waits every round, and the hidden story from the strong model keeps it on track |
+| `drillFinish` (score) | `gemini-helium` low | Same scores and advice as `gemini-4-carbon`, a little shorter. About 5 s, once per drill |
 
-Argon was close on both (kinder tone, 11-28 s). Hydrogen's price was not public on 2026-11-13.
 Change a step with `GEMINI_MODEL_START` / `GEMINI_MODEL_FINISH` (and `GEMINI_THINKING_*`,
 `none` = no thinking level) in `.env.local`, then `npm run fn:env` and deploy functions.
 
